@@ -1,0 +1,24 @@
+package io.github.hyuk.adsettlement.bidding.presentation;
+
+import io.github.hyuk.adsettlement.bidding.business.BiddingService;
+import io.github.hyuk.adsettlement.bidding.presentation.dto.BiddingRequest;
+import io.github.hyuk.adsettlement.bidding.presentation.dto.BiddingResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+public class BiddingController {
+    private final BiddingService biddingService;
+
+    @PostMapping("/api/v1/bidding/requests")
+    public ResponseEntity<BiddingResponse> requestAdvertisement(@RequestBody @Valid BiddingRequest request) {
+        biddingService.validateAdRequest(request.publisherId(), request.placementId());
+
+        return ResponseEntity.noContent().build();
+    }
+}
