@@ -13,6 +13,7 @@ public record AdvertisementResponse(
         BigDecimal impressionPrice,
         BigDecimal conversionPrice,
         String status,
+        String advertisementType,
         Instant createdAt,
         Instant startedAt,
         Instant expiredAt
@@ -25,7 +26,8 @@ public record AdvertisementResponse(
                 advertisement.getBudgetAmount(),
                 advertisement.getImpressionPrice(),
                 advertisement.getConversionPrice(),
-                advertisement.getStatus().toString(),
+                advertisement.getStatus().name(),
+                advertisement.getAdvertisementType().name(),
                 advertisement.getCreatedAt(),
                 advertisement.getStartedAt(),
                 advertisement.getExpiredAt()

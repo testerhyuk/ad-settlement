@@ -8,6 +8,7 @@ import io.github.hyuk.adsettlement.advertising.implement.AdvertiserReader;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementDetailResponse;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementRequest;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
@@ -49,6 +50,7 @@ class AdvertisementServiceTest {
                 BigDecimal.valueOf(100),
                 BigDecimal.valueOf(10_000),
                 AdvertisementStatus.ACTIVE,
+                AdvertisementType.PURCHASE,
                 Instant.parse("2026-11-27T09:00:00Z"),
                 Instant.parse("2026-11-29T09:00:00Z")
         );
@@ -68,6 +70,7 @@ class AdvertisementServiceTest {
         assertEquals(BigDecimal.valueOf(100), response.impressionPrice());
         assertEquals(BigDecimal.valueOf(10_000), response.conversionPrice());
         assertEquals("ACTIVE", response.status());
+        assertEquals("PURCHASE", response.advertisementType());
         assertEquals(request.startedAt(), response.startedAt());
         assertEquals(request.expiredAt(), response.expiredAt());
         assertNotNull(response.createdAt());
@@ -87,6 +90,7 @@ class AdvertisementServiceTest {
                 BigDecimal.valueOf(100),
                 BigDecimal.valueOf(10_000),
                 AdvertisementStatus.ACTIVE,
+                AdvertisementType.PURCHASE,
                 Instant.parse("2026-11-27T09:00:00Z"),
                 Instant.parse("2026-11-29T09:00:00Z")
         );
@@ -122,6 +126,7 @@ class AdvertisementServiceTest {
                 BigDecimal.valueOf(100),
                 BigDecimal.valueOf(10_000),
                 AdvertisementStatus.ACTIVE,
+                AdvertisementType.PURCHASE,
                 Instant.parse("2026-11-27T09:00:00Z"),
                 Instant.parse("2026-11-29T09:00:00Z")
         );
@@ -165,6 +170,7 @@ class AdvertisementServiceTest {
         when(advertisement.getImpressionPrice()).thenReturn(BigDecimal.valueOf(1_000));
         when(advertisement.getConversionPrice()).thenReturn(BigDecimal.valueOf(5_000));
         when(advertisement.getStatus()).thenReturn(AdvertisementStatus.ACTIVE);
+        when(advertisement.getAdvertisementType()).thenReturn(AdvertisementType.PURCHASE);
         when(advertisement.getCreatedAt()).thenReturn(createdAt);
         when(advertisement.getStartedAt()).thenReturn(startedAt);
         when(advertisement.getExpiredAt()).thenReturn(expiredAt);
@@ -185,6 +191,7 @@ class AdvertisementServiceTest {
         assertEquals(BigDecimal.valueOf(1_000), response.impressionPrice());
         assertEquals(BigDecimal.valueOf(5_000), response.conversionPrice());
         assertEquals("ACTIVE", response.status());
+        assertEquals("PURCHASE", response.advertisementType());
         assertEquals(createdAt, response.createdAt());
         assertEquals(startedAt, response.startedAt());
         assertEquals(expiredAt, response.expiredAt());

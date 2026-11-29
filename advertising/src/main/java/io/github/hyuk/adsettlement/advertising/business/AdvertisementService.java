@@ -35,6 +35,7 @@ public class AdvertisementService {
                 request.impressionPrice(),
                 request.conversionPrice(),
                 request.status(),
+                request.advertisementType(),
                 request.startedAt(),
                 request.expiredAt()
         );

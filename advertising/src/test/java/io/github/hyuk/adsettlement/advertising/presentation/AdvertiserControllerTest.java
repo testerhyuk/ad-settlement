@@ -180,6 +180,7 @@ class AdvertiserControllerTest {
                 BigDecimal.valueOf(1_000),
                 BigDecimal.valueOf(5_000),
                 "ACTIVE",
+                "PURCHASE",
                 createdAt,
                 Instant.parse("2026-12-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z")

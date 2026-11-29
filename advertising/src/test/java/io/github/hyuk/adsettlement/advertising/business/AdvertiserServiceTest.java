@@ -8,6 +8,7 @@ import io.github.hyuk.adsettlement.advertising.implement.AdvertiserReader;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertiserDetailResponse;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertiserRequest;
@@ -141,6 +142,7 @@ class AdvertiserServiceTest {
         when(advertisement.getImpressionPrice()).thenReturn(BigDecimal.valueOf(1_000));
         when(advertisement.getConversionPrice()).thenReturn(BigDecimal.valueOf(5_000));
         when(advertisement.getStatus()).thenReturn(AdvertisementStatus.ACTIVE);
+        when(advertisement.getAdvertisementType()).thenReturn(AdvertisementType.PURCHASE);
 
         when(advertisementReader.getAdvertisementList(1L))
                 .thenReturn(List.of(advertisement));
