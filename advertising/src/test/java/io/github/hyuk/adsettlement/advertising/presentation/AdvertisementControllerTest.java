@@ -4,8 +4,8 @@ import io.github.hyuk.adsettlement.advertising.business.AdvertisementService;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateAdvertisementNameException;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.advertising.presentation.advice.AdvertisementExceptionHandler;
-import io.github.hyuk.adsettlement.advertising.presentation.advice.AdvertiserExceptionHandler;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementDetailResponse;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementRequest;
 import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
@@ -51,7 +51,8 @@ class AdvertisementControllerTest {
                 BigDecimal.valueOf(1_000_000),
                 BigDecimal.valueOf(100),
                 BigDecimal.valueOf(10_000),
-                AdvertisementStatus.ACTIVE.toString(),
+                AdvertisementStatus.ACTIVE.name(),
+                AdvertisementType.PURCHASE.name(),
                 Instant.parse("2026-11-28T09:00:00Z"),
                 Instant.parse("2026-11-29T09:00:00Z"),
                 Instant.parse("2026-12-29T09:00:00Z")
@@ -71,6 +72,7 @@ class AdvertisementControllerTest {
                                     "impressionPrice": 100,
                                     "conversionPrice": 10000,
                                     "status": "ACTIVE",
+                                    "advertisementType": "PURCHASE",
                                     "startedAt": "2026-11-29T09:00:00Z",
                                     "expiredAt": "2026-12-29T09:00:00Z"
                                 }
@@ -80,6 +82,7 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.advertiserId").value(1))
                 .andExpect(jsonPath("$.advertisementName").value("V"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.advertisementType").value("PURCHASE"))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.startedAt").exists())
                 .andExpect(jsonPath("$.expiredAt").exists());
@@ -99,6 +102,7 @@ class AdvertisementControllerTest {
                     "impressionPrice": 100,
                     "conversionPrice": 10000,
                     "status": "INVALID",
+                    "advertisementType": "PURCHASE",
                     "startedAt": "2026-11-29T09:00:00Z",
                     "expiredAt": "2026-12-29T09:00:00Z"
                 }
@@ -126,6 +130,7 @@ class AdvertisementControllerTest {
                     "impressionPrice": 100,
                     "conversionPrice": 10000,
                     "status": "ACTIVE",
+                    "advertisementType": "PURCHASE",
                     "startedAt": "2026-11-29T09:00:00Z",
                     "expiredAt": "2026-12-29T09:00:00Z"
                 }
@@ -161,6 +166,7 @@ class AdvertisementControllerTest {
                 BigDecimal.valueOf(1_000),
                 BigDecimal.valueOf(5_000),
                 "ACTIVE",
+                "PURCHASE",
                 createdAt,
                 startedAt,
                 expiredAt
@@ -180,6 +186,7 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.impressionPrice").value(1_000))
                 .andExpect(jsonPath("$.conversionPrice").value(5_000))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.advertisementType").value("PURCHASE"))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.startedAt").exists())
                 .andExpect(jsonPath("$.expiredAt").exists());
@@ -200,5 +207,30 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.message").value("존재하지 않는 광고입니다."));
 
         verify(advertisementService).getAdvertisement(999L);
+    }
+
+    @Test
+    @DisplayName("광고 타입 누락 시 400 Bad Request 반환")
+    void registerWithoutAdvertisementType() throws Exception {
+        String request = """
+            {
+                "advertiserId": 1,
+                "advertisementName": "V",
+                "budgetAmount": 1000000,
+                "impressionPrice": 100,
+                "conversionPrice": 10000,
+                "status": "ACTIVE",
+                "startedAt": "2026-11-29T09:00:00Z",
+                "expiredAt": "2026-12-29T09:00:00Z"
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/advertisements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(advertisementService, never())
+                .register(any(AdvertisementRequest.class));
     }
 }

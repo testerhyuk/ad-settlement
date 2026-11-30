@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.advertising.persistence;
 
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -32,6 +33,9 @@ public class Advertisement {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private AdvertisementStatus status;
+    @Column(name = "advertisement_type", nullable = false, length = 10)
+    @Enumerated(EnumType.STRING)
+    private AdvertisementType advertisementType;
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
     @Column(name = "started_at", nullable = false)
@@ -42,7 +46,7 @@ public class Advertisement {
     public static Advertisement create(
             Advertiser advertiser, String advertisementName, BigDecimal budgetAmount,
             BigDecimal impressionPrice, BigDecimal conversionPrice, AdvertisementStatus status,
-            Instant startedAt, Instant expiredAt
+            AdvertisementType advertisementType ,Instant startedAt, Instant expiredAt
     ) {
         Advertisement advertisement = new Advertisement();
 
@@ -52,6 +56,7 @@ public class Advertisement {
         advertisement.impressionPrice = impressionPrice;
         advertisement.conversionPrice = conversionPrice;
         advertisement.status = status;
+        advertisement.advertisementType = advertisementType;
         advertisement.createdAt = Instant.now();
         advertisement.startedAt = startedAt;
         advertisement.expiredAt = expiredAt;

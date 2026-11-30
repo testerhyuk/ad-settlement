@@ -1,8 +1,12 @@
 package io.github.hyuk.adsettlement.advertising.persistence;
 
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 
 @Repository
@@ -13,4 +17,37 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
     );
 
     List<Advertisement> findAllByAdvertiser_AdvertiserId(Long advertiserId);
+
+    /*
+        1. 광고 상태 확인
+        - 광고 상태가 ACTIVE여야 한다.
+
+        2. 광고 집행 기간 확인
+        - 현재 시점이 광고 시작일과 종료일 사이여야 한다.
+
+        3. 최소 잔여 예산 확인
+        - 광고 타입별 최대 과금 가능 금액을 고려해 최소 잔여 예산을 충족해야 한다.
+        - PURCHASE: 노출단가 + (전환단가 × 5) -> 데이터가 없어서 임의로 5개 제한으로 설정함
+        - SIGN_UP, LEAD: 노출단가 + 전환단가
+
+        4. 최종 후보 목록 반환
+        - 위 조건을 모두 통과한 광고만 최종 후보 목록에 포함한다.
+     */
+    @Query("""
+    SELECT a
+    FROM Advertisement a
+    WHERE a.status =
+        io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.ACTIVE
+      AND :now BETWEEN a.startedAt AND a.expiredAt
+      AND a.budgetAmount >=
+          CASE
+              WHEN a.advertisementType =
+                  io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType.PURCHASE
+                  THEN a.impressionPrice + (a.conversionPrice * 5)
+              ELSE a.impressionPrice + a.conversionPrice
+          END
+    """)
+    List<Advertisement> findCandidates(
+            @Param("now") Instant now
+    );
 }
