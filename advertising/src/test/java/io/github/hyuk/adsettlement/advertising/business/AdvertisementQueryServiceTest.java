@@ -1,0 +1,133 @@
+package io.github.hyuk.adsettlement.advertising.business;
+
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
+import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
+import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("광고 후보 조회 서비스 테스트")
+class AdvertisementQueryServiceTest {
+
+    @Mock
+    private AdvertisementRepository advertisementRepository;
+
+    @InjectMocks
+    private AdvertisementQueryService advertisementQueryService;
+
+    @Test
+    @DisplayName("광고 후보 조회 및 Business 모델 변환 성공")
+    void findCandidatesSuccess() {
+        // given
+        Advertisement advertisement = createAdvertisement();
+
+        when(advertisementRepository.findCandidates(any(Instant.class)))
+                .thenReturn(List.of(advertisement));
+
+        Instant before = Instant.now();
+
+        // when
+        List<AdvertisementCandidate> result =
+                advertisementQueryService.findCandidates();
+
+        Instant after = Instant.now();
+
+        // then
+        assertEquals(1, result.size());
+
+        AdvertisementCandidate candidate = result.get(0);
+
+        assertEquals(10L, candidate.advertisementId());
+        assertEquals(1L, candidate.advertiserId());
+        assertEquals("테스트 광고", candidate.advertisementName());
+        assertEquals(BigDecimal.valueOf(1_000_000), candidate.budgetAmount());
+        assertEquals(BigDecimal.valueOf(100), candidate.impressionPrice());
+        assertEquals(BigDecimal.valueOf(10_000), candidate.conversionPrice());
+        assertEquals("ACTIVE", candidate.status());
+        assertEquals("PURCHASE", candidate.advertisementType());
+        assertEquals(
+                Instant.parse("2026-11-28T09:00:00Z"),
+                candidate.createdAt()
+        );
+        assertEquals(
+                Instant.parse("2026-12-01T00:00:00Z"),
+                candidate.startedAt()
+        );
+        assertEquals(
+                Instant.parse("2026-12-31T23:59:59Z"),
+                candidate.expiredAt()
+        );
+
+        ArgumentCaptor<Instant> nowCaptor =
+                ArgumentCaptor.forClass(Instant.class);
+
+        verify(advertisementRepository).findCandidates(nowCaptor.capture());
+
+        assertFalse(nowCaptor.getValue().isBefore(before));
+        assertFalse(nowCaptor.getValue().isAfter(after));
+    }
+
+    @Test
+    @DisplayName("광고 후보가 없으면 빈 목록을 반환")
+    void findCandidatesEmpty() {
+        // given
+        when(advertisementRepository.findCandidates(any(Instant.class)))
+                .thenReturn(List.of());
+
+        // when
+        List<AdvertisementCandidate> result =
+                advertisementQueryService.findCandidates();
+
+        // then
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(advertisementRepository).findCandidates(any(Instant.class));
+    }
+
+    private Advertisement createAdvertisement() {
+        Advertiser advertiser = mock(Advertiser.class);
+        Advertisement advertisement = mock(Advertisement.class);
+
+        when(advertiser.getAdvertiserId()).thenReturn(1L);
+
+        when(advertisement.getAdvertisementId()).thenReturn(10L);
+        when(advertisement.getAdvertiser()).thenReturn(advertiser);
+        when(advertisement.getAdvertisementName()).thenReturn("테스트 광고");
+        when(advertisement.getBudgetAmount())
+                .thenReturn(BigDecimal.valueOf(1_000_000));
+        when(advertisement.getImpressionPrice())
+                .thenReturn(BigDecimal.valueOf(100));
+        when(advertisement.getConversionPrice())
+                .thenReturn(BigDecimal.valueOf(10_000));
+        when(advertisement.getStatus())
+                .thenReturn(AdvertisementStatus.ACTIVE);
+        when(advertisement.getAdvertisementType())
+                .thenReturn(AdvertisementType.PURCHASE);
+        when(advertisement.getCreatedAt())
+                .thenReturn(Instant.parse("2026-11-28T09:00:00Z"));
+        when(advertisement.getStartedAt())
+                .thenReturn(Instant.parse("2026-12-01T00:00:00Z"));
+        when(advertisement.getExpiredAt())
+                .thenReturn(Instant.parse("2026-12-31T23:59:59Z"));
+
+        return advertisement;
+    }
+}
