@@ -16,7 +16,8 @@ public record AdvertisementCandidate(
         String advertisementType,
         Instant createdAt,
         Instant startedAt,
-        Instant expiredAt
+        Instant expiredAt,
+        String landingUrl
 ) {
     public static AdvertisementCandidate from(Advertisement advertisement) {
         return new AdvertisementCandidate(
@@ -30,7 +31,8 @@ public record AdvertisementCandidate(
                 advertisement.getAdvertisementType().name(),
                 advertisement.getCreatedAt(),
                 advertisement.getStartedAt(),
-                advertisement.getExpiredAt()
+                advertisement.getExpiredAt(),
+                advertisement.getLandingUrl()
         );
     }
 }

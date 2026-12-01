@@ -17,7 +17,8 @@ public record AdvertisementDetailResponse(
         String advertisementType,
         Instant createdAt,
         Instant startedAt,
-        Instant expiredAt
+        Instant expiredAt,
+        String landingUrl
 ) {
     public static AdvertisementDetailResponse from(Advertisement advertisement) {
         return new AdvertisementDetailResponse(
@@ -32,7 +33,8 @@ public record AdvertisementDetailResponse(
                 advertisement.getAdvertisementType().name(),
                 advertisement.getCreatedAt(),
                 advertisement.getStartedAt(),
-                advertisement.getExpiredAt()
+                advertisement.getExpiredAt(),
+                advertisement.getLandingUrl()
         );
     }
 }

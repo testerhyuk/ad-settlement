@@ -28,7 +28,8 @@ public class AdvertisementCandidatesQueryAdapter implements AdvertisementCandida
                         ad.advertisementType(),
                         ad.createdAt(),
                         ad.startedAt(),
-                        ad.expiredAt()
+                        ad.expiredAt(),
+                        ad.landingUrl()
                 ))
                 .toList();
     }

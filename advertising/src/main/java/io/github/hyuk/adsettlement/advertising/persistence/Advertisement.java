@@ -42,11 +42,13 @@ public class Advertisement {
     private Instant startedAt;
     @Column(name = "expired_at", nullable = false)
     private Instant expiredAt;
+    @Column(name = "landing_url", nullable = false, columnDefinition = "TEXT")
+    private String landingUrl;
 
     public static Advertisement create(
             Advertiser advertiser, String advertisementName, BigDecimal budgetAmount,
             BigDecimal impressionPrice, BigDecimal conversionPrice, AdvertisementStatus status,
-            AdvertisementType advertisementType ,Instant startedAt, Instant expiredAt
+            AdvertisementType advertisementType ,Instant startedAt, Instant expiredAt, String landingUrl
     ) {
         Advertisement advertisement = new Advertisement();
 
@@ -60,6 +62,7 @@ public class Advertisement {
         advertisement.createdAt = Instant.now();
         advertisement.startedAt = startedAt;
         advertisement.expiredAt = expiredAt;
+        advertisement.landingUrl = landingUrl;
 
         return advertisement;
     }

@@ -38,7 +38,10 @@ public record AdvertisementRequest(
         Instant startedAt,
 
         @NotNull
-        Instant expiredAt
+        Instant expiredAt,
+
+        @NotBlank
+        String landingUrl
 ) {
         @AssertTrue(message = "광고 시작 시각은 종료 시각보다 이전이어야 합니다.")
         public boolean isValidPeriod() {

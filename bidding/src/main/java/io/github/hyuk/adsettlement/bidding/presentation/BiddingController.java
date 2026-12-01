@@ -18,7 +18,7 @@ public class BiddingController {
     private final BiddingService biddingService;
 
     @PostMapping("/api/v1/bidding/requests")
-    public ResponseEntity<?> requestAdvertisement(
+    public ResponseEntity<BiddingResponse> requestAdvertisement(
             @RequestBody @Valid BiddingRequest request
     ) {
         return biddingService.requestAdvertisements(

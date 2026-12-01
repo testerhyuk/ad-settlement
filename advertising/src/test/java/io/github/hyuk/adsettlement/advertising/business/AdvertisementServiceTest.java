@@ -28,14 +28,19 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AdvertisementServiceTest {
+
     @Mock
     private AdvertisementReader advertisementReader;
+
     @Mock
     private AdvertisementAppender advertisementAppender;
+
     @Mock
     private AdvertiserReader advertiserReader;
+
     @Mock
-    Advertiser advertiser;
+    private Advertiser advertiser;
+
     @InjectMocks
     private AdvertisementService advertisementService;
 
@@ -52,7 +57,8 @@ class AdvertisementServiceTest {
                 AdvertisementStatus.ACTIVE,
                 AdvertisementType.PURCHASE,
                 Instant.parse("2026-11-27T09:00:00Z"),
-                Instant.parse("2026-11-29T09:00:00Z")
+                Instant.parse("2026-11-29T09:00:00Z"),
+                "https://shop.example.com/product"
         );
 
         when(advertiser.getAdvertiserId()).thenReturn(1L);
@@ -73,6 +79,7 @@ class AdvertisementServiceTest {
         assertEquals("PURCHASE", response.advertisementType());
         assertEquals(request.startedAt(), response.startedAt());
         assertEquals(request.expiredAt(), response.expiredAt());
+        assertEquals("https://shop.example.com/product", response.landingUrl());
         assertNotNull(response.createdAt());
 
         verify(advertisementReader).validateNotExists(1L, "V");
@@ -92,7 +99,8 @@ class AdvertisementServiceTest {
                 AdvertisementStatus.ACTIVE,
                 AdvertisementType.PURCHASE,
                 Instant.parse("2026-11-27T09:00:00Z"),
-                Instant.parse("2026-11-29T09:00:00Z")
+                Instant.parse("2026-11-29T09:00:00Z"),
+                "https://shop.example.com/product"
         );
 
         when(advertiserReader.getById(1L))
@@ -128,7 +136,8 @@ class AdvertisementServiceTest {
                 AdvertisementStatus.ACTIVE,
                 AdvertisementType.PURCHASE,
                 Instant.parse("2026-11-27T09:00:00Z"),
-                Instant.parse("2026-11-29T09:00:00Z")
+                Instant.parse("2026-11-29T09:00:00Z"),
+                "https://shop.example.com/product"
         );
 
         when(advertiserReader.getById(999L))
@@ -174,6 +183,8 @@ class AdvertisementServiceTest {
         when(advertisement.getCreatedAt()).thenReturn(createdAt);
         when(advertisement.getStartedAt()).thenReturn(startedAt);
         when(advertisement.getExpiredAt()).thenReturn(expiredAt);
+        when(advertisement.getLandingUrl())
+                .thenReturn("https://shop.example.com/product");
 
         when(advertisementReader.getAdvertisement(10L))
                 .thenReturn(advertisement);
@@ -195,6 +206,7 @@ class AdvertisementServiceTest {
         assertEquals(createdAt, response.createdAt());
         assertEquals(startedAt, response.startedAt());
         assertEquals(expiredAt, response.expiredAt());
+        assertEquals("https://shop.example.com/product", response.landingUrl());
 
         verify(advertisementReader).getAdvertisement(10L);
     }

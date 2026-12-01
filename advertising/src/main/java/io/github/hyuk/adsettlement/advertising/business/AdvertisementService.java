@@ -37,7 +37,8 @@ public class AdvertisementService {
                 request.status(),
                 request.advertisementType(),
                 request.startedAt(),
-                request.expiredAt()
+                request.expiredAt(),
+                request.landingUrl()
         );
 
         Advertisement savedAdvertisement = advertisementAppender.append(advertisement);

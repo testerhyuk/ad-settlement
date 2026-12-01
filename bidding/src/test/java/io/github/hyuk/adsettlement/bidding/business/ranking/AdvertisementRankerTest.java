@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("광고 랭킹 테스트")
 class AdvertisementRankerTest {
+
     private AdvertisementRanker advertisementRanker;
 
     @BeforeEach
@@ -28,7 +29,7 @@ class AdvertisementRankerTest {
     }
 
     @Test
-    @DisplayName("예상 eCPM이 가장 높은 광고를 선정한다")
+    @DisplayName("예상 eCPM이 가장 높은 광고를 선정하고 계산 결과를 반환한다")
     void rankSystemSuccess() {
         // given
         AdvertisementCandidate advertisementA =
@@ -44,12 +45,24 @@ class AdvertisementRankerTest {
                 List.of(advertisementA, advertisementB, advertisementC);
 
         // when
-        Optional<AdvertisementCandidate> result =
+        Optional<AdvertisementRankingResult> result =
                 advertisementRanker.rankSystem(candidates);
 
         // then
         assertTrue(result.isPresent());
-        assertEquals(2L, result.get().advertisementId());
+
+        AdvertisementRankingResult rankingResult = result.get();
+
+        assertEquals(2L, rankingResult.candidate().advertisementId());
+        assertEquals(
+                BigDecimal.valueOf(0.6),
+                rankingResult.expectedConversionsPerThousandImpressions()
+        );
+        assertEquals(
+                0,
+                BigDecimal.valueOf(112000)
+                        .compareTo(rankingResult.expectedEcpm())
+        );
     }
 
     @Test
@@ -59,7 +72,7 @@ class AdvertisementRankerTest {
         List<AdvertisementCandidate> candidates = List.of();
 
         // when
-        Optional<AdvertisementCandidate> result =
+        Optional<AdvertisementRankingResult> result =
                 advertisementRanker.rankSystem(candidates);
 
         // then
@@ -77,14 +90,26 @@ class AdvertisementRankerTest {
                 createCandidate(2L, 100, 20000, "SIGN_UP");
 
         // when
-        Optional<AdvertisementCandidate> result =
+        Optional<AdvertisementRankingResult> result =
                 advertisementRanker.rankSystem(
                         List.of(purchase, signUp)
                 );
 
         // then
         assertTrue(result.isPresent());
-        assertEquals(2L, result.get().advertisementId());
+
+        AdvertisementRankingResult rankingResult = result.get();
+
+        assertEquals(2L, rankingResult.candidate().advertisementId());
+        assertEquals(
+                BigDecimal.valueOf(0.6),
+                rankingResult.expectedConversionsPerThousandImpressions()
+        );
+        assertEquals(
+                0,
+                BigDecimal.valueOf(112000)
+                        .compareTo(rankingResult.expectedEcpm())
+        );
     }
 
     @Test
@@ -98,14 +123,26 @@ class AdvertisementRankerTest {
                 createCandidate(3L, 100, 20000, "LEAD");
 
         // when
-        Optional<AdvertisementCandidate> result =
+        Optional<AdvertisementRankingResult> result =
                 advertisementRanker.rankSystem(
                         List.of(purchase, lead)
                 );
 
         // then
         assertTrue(result.isPresent());
-        assertEquals(3L, result.get().advertisementId());
+
+        AdvertisementRankingResult rankingResult = result.get();
+
+        assertEquals(3L, rankingResult.candidate().advertisementId());
+        assertEquals(
+                BigDecimal.valueOf(0.6),
+                rankingResult.expectedConversionsPerThousandImpressions()
+        );
+        assertEquals(
+                0,
+                BigDecimal.valueOf(112000)
+                        .compareTo(rankingResult.expectedEcpm())
+        );
     }
 
     private AdvertisementCandidate createCandidate(
@@ -125,7 +162,8 @@ class AdvertisementRankerTest {
                 advertisementType,
                 Instant.parse("2026-11-30T00:00:00Z"),
                 Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-31T00:00:00Z")
+                Instant.parse("2026-12-31T00:00:00Z"),
+                "https://shop.example.com/product/" + advertisementId
         );
     }
 }

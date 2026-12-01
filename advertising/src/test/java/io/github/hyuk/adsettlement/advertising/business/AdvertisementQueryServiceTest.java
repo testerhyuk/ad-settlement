@@ -74,6 +74,10 @@ class AdvertisementQueryServiceTest {
                 Instant.parse("2026-12-31T23:59:59Z"),
                 candidate.expiredAt()
         );
+        assertEquals(
+                "https://shop.example.com/products/10",
+                candidate.landingUrl()
+        );
 
         ArgumentCaptor<Instant> nowCaptor =
                 ArgumentCaptor.forClass(Instant.class);
@@ -127,6 +131,8 @@ class AdvertisementQueryServiceTest {
                 .thenReturn(Instant.parse("2026-12-01T00:00:00Z"));
         when(advertisement.getExpiredAt())
                 .thenReturn(Instant.parse("2026-12-31T23:59:59Z"));
+        when(advertisement.getLandingUrl())
+                .thenReturn("https://shop.example.com/products/10");
 
         return advertisement;
     }
