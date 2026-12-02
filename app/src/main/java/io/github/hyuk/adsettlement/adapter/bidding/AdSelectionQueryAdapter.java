@@ -16,4 +16,9 @@ public class AdSelectionQueryAdapter implements AdSelectionQueryPort {
     public boolean existsByAdSelectionId(UUID adSelectionId) {
         return adSelectionQueryService.existsByAdSelectionId(adSelectionId);
     }
+
+    @Override
+    public String getLandingUrl(UUID adSelectionId) {
+        return adSelectionQueryService.getLandingUrl(adSelectionId);
+    }
 }

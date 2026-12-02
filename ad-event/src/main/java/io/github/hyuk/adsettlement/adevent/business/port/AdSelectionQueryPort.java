@@ -4,4 +4,6 @@ import java.util.UUID;
 
 public interface AdSelectionQueryPort {
     boolean existsByAdSelectionId(UUID adSelectionId);
+
+    String getLandingUrl(UUID adSelectionId);
 }

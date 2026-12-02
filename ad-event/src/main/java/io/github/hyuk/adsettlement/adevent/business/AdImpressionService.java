@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.adevent.business;
 
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
+import io.github.hyuk.adsettlement.adevent.exception.AdSelectionNotFoundException;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionAppender;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
 import io.github.hyuk.adsettlement.adevent.persistence.AdImpression;
@@ -19,9 +20,9 @@ public class AdImpressionService {
 
     @Transactional
     public UUID saveImpression(UUID adSelectionId) {
-        // 1. bidding 모듈에서 adSelectionId 중복 검증
+        // 1. bidding 모듈에서 adSelectionId 존재 여부 검증
         if (!adSelectionQueryPort.existsByAdSelectionId(adSelectionId)) {
-            throw new IllegalArgumentException("선정된 광고가 아닙니다.");
+            throw new AdSelectionNotFoundException("선정된 광고가 아닙니다.");
         }
 
         // 2. 노출 정보 생성

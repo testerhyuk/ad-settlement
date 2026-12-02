@@ -16,4 +16,8 @@ public class AdSelectionQueryService {
     public boolean existsByAdSelectionId(UUID adSelectionId) {
         return adSelectionRepository.existsById(adSelectionId);
     }
+
+    public String getLandingUrl(UUID adSelectionId) {
+        return adSelectionRepository.getLandingUrl(adSelectionId);
+    }
 }

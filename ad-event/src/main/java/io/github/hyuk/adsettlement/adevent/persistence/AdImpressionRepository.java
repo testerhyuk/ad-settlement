@@ -33,7 +33,7 @@ public interface AdImpressionRepository extends JpaRepository<AdImpression, UUID
             @Param("receivedAt") Instant receivedAt
     );
 
-    boolean existsByAdSelectionId(UUID adSelectionId);
-
     Optional<AdImpression> findByAdSelectionId(UUID adSelectionId);
+
+    Optional<AdImpression> findByImpressionId(UUID impressionId);
 }
