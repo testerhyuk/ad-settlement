@@ -21,4 +21,9 @@ public class AdSelectionQueryAdapter implements AdSelectionQueryPort {
     public String getLandingUrl(UUID adSelectionId) {
         return adSelectionQueryService.getLandingUrl(adSelectionId);
     }
+
+    @Override
+    public Long getAdvertisementIdByAdSelectionId(UUID adSelectionId) {
+        return adSelectionQueryService.getAdvertisementIdByAdSelectionId(adSelectionId);
+    }
 }

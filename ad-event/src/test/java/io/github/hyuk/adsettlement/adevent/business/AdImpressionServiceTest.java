@@ -2,6 +2,7 @@
 package io.github.hyuk.adsettlement.adevent.business;
 
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
+import io.github.hyuk.adsettlement.adevent.exception.AdSelectionNotFoundException;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionAppender;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
 import io.github.hyuk.adsettlement.adevent.persistence.AdImpression;
@@ -42,7 +43,7 @@ class AdImpressionServiceTest {
 
         // when & then
         assertThrows(
-                IllegalArgumentException.class,
+                AdSelectionNotFoundException.class,
                 () -> adImpressionService.saveImpression(adSelectionId)
         );
 

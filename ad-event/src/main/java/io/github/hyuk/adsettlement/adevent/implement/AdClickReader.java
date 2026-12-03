@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.adevent.implement;
 
+import io.github.hyuk.adsettlement.adevent.exception.ClickIdNotFoundException;
 import io.github.hyuk.adsettlement.adevent.persistence.AdClick;
 import io.github.hyuk.adsettlement.adevent.persistence.AdClickRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,5 +19,10 @@ public class AdClickReader {
                         "중복된 클릭 요청에 해당하는 기존 클릭 정보를 조회할 수 없습니다. idempotencyKey: "
                                 + idempotencyKey
                 ));
+    }
+
+    public AdClick findByClickId(UUID clickId) {
+        return adClickRepository.findById(clickId)
+                .orElseThrow(() -> new ClickIdNotFoundException("해당 광고를 클릭한 정보가 없습니다"));
     }
 }

@@ -34,5 +34,4 @@ public interface AdClickRepository extends JpaRepository<AdClick, UUID> {
             @Param("receivedAt")Instant receivedAt,
             @Param("idempotencyKey") UUID idempotencyKey
     );
-
 }

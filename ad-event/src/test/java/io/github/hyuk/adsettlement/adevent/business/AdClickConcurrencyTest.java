@@ -48,9 +48,9 @@ class AdClickConcurrencyTest extends PostgresTestContainerConfig {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM ad_click");
-        jdbcTemplate.update("DELETE FROM ad_impression");
-        jdbcTemplate.update("DELETE FROM ad_selection");
+        jdbcTemplate.execute(
+            "TRUNCATE TABLE ad_selection CASCADE"
+        );
 
         reset(adSelectionQueryPort);
     }

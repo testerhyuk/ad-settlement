@@ -20,7 +20,7 @@ public class AdImpressionReader {
                 .getImpressionId();
     }
 
-    public UUID findByImpressionId(UUID impressionId) {
+    public UUID getAdSelectionIdByImpressionId(UUID impressionId) {
         return adImpressionRepository.findByImpressionId(impressionId)
                 .orElseThrow(() -> new AdImpressionNotFoundException("노출된 적 없는 광고입니다."))
                 .getAdSelectionId();

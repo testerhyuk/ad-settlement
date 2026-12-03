@@ -1,12 +1,11 @@
 package io.github.hyuk.adsettlement.adevent.support;
 
 import io.github.hyuk.adsettlement.adevent.business.AdClickService;
+import io.github.hyuk.adsettlement.adevent.business.AdConversionService;
 import io.github.hyuk.adsettlement.adevent.business.AdImpressionService;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
-import io.github.hyuk.adsettlement.adevent.implement.AdClickAppender;
-import io.github.hyuk.adsettlement.adevent.implement.AdClickReader;
-import io.github.hyuk.adsettlement.adevent.implement.AdImpressionAppender;
-import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
+import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
+import io.github.hyuk.adsettlement.adevent.implement.*;
 import io.github.hyuk.adsettlement.adevent.persistence.AdImpression;
 import io.github.hyuk.adsettlement.adevent.persistence.AdImpressionRepository;
 import org.mockito.Mockito;
@@ -25,14 +24,23 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
         AdImpressionService.class,
         AdImpressionAppender.class,
         AdImpressionReader.class,
+
         AdClickService.class,
         AdClickAppender.class,
-        AdClickReader.class
+        AdClickReader.class,
+
+        AdConversionService.class,
+        AdConversionAppender.class,
+        AdConversionReader.class
 })
 public class AdEventTestApplicationConfig {
-
     @Bean
     AdSelectionQueryPort adSelectionQueryPort() {
         return Mockito.mock(AdSelectionQueryPort.class);
+    }
+
+    @Bean
+    AdvertisementQueryPort advertisementQueryPort() {
+        return Mockito.mock(AdvertisementQueryPort.class);
     }
 }

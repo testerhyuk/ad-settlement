@@ -24,7 +24,7 @@ public class AdClickService {
     @Transactional
     public AdClickResponse saveClick(UUID impressionId, UUID idempotencyKey) {
         // 광고 노출 정보로 선정된 광고 아이디 추출
-        UUID adSelectionId = adImpressionReader.findByImpressionId(impressionId);
+        UUID adSelectionId = adImpressionReader.getAdSelectionIdByImpressionId(impressionId);
 
         // 선정된 광고 아이디로 리다이렉트할 URL 추출
         String landingUrl = adSelectionQueryPort.getLandingUrl(adSelectionId);

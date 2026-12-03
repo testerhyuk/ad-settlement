@@ -6,4 +6,6 @@ public interface AdSelectionQueryPort {
     boolean existsByAdSelectionId(UUID adSelectionId);
 
     String getLandingUrl(UUID adSelectionId);
+
+    Long getAdvertisementIdByAdSelectionId(UUID adSelectionId);
 }

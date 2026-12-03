@@ -48,7 +48,7 @@ class AdClickServiceTest {
         UUID impressionId = UUID.randomUUID();
         UUID idempotencyKey = UUID.randomUUID();
 
-        when(adImpressionReader.findByImpressionId(impressionId))
+        when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenThrow(new AdImpressionNotFoundException("노출된 적 없는 광고입니다."));
 
         // when & then
@@ -72,7 +72,7 @@ class AdClickServiceTest {
         UUID idempotencyKey = UUID.randomUUID();
         String landingUrl = "https://advertiser.com/product";
 
-        when(adImpressionReader.findByImpressionId(impressionId))
+        when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenReturn(adSelectionId);
 
         when(adSelectionQueryPort.getLandingUrl(adSelectionId))
@@ -115,7 +115,7 @@ class AdClickServiceTest {
         AdClick existingAdClick =
                 AdClick.create(impressionId, idempotencyKey);
 
-        when(adImpressionReader.findByImpressionId(impressionId))
+        when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenReturn(adSelectionId);
 
         when(adSelectionQueryPort.getLandingUrl(adSelectionId))
@@ -151,7 +151,7 @@ class AdClickServiceTest {
         AdClick existingAdClick =
                 AdClick.create(anotherImpressionId, idempotencyKey);
 
-        when(adImpressionReader.findByImpressionId(impressionId))
+        when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenReturn(adSelectionId);
 
         when(adSelectionQueryPort.getLandingUrl(adSelectionId))
