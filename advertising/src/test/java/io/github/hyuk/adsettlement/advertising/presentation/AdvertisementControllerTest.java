@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         AdvertisementExceptionHandler.class
 })
 class AdvertisementControllerTest {
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -55,7 +56,8 @@ class AdvertisementControllerTest {
                 AdvertisementType.PURCHASE.name(),
                 Instant.parse("2026-11-28T09:00:00Z"),
                 Instant.parse("2026-11-29T09:00:00Z"),
-                Instant.parse("2026-12-29T09:00:00Z")
+                Instant.parse("2026-12-29T09:00:00Z"),
+                "https://shop.example.com/product"
         );
 
         when(advertisementService.register(any(AdvertisementRequest.class)))
@@ -74,7 +76,8 @@ class AdvertisementControllerTest {
                                     "status": "ACTIVE",
                                     "advertisementType": "PURCHASE",
                                     "startedAt": "2026-11-29T09:00:00Z",
-                                    "expiredAt": "2026-12-29T09:00:00Z"
+                                    "expiredAt": "2026-12-29T09:00:00Z",
+                                    "landingUrl": "https://shop.example.com/product"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -85,7 +88,9 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.advertisementType").value("PURCHASE"))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.startedAt").exists())
-                .andExpect(jsonPath("$.expiredAt").exists());
+                .andExpect(jsonPath("$.expiredAt").exists())
+                .andExpect(jsonPath("$.landingUrl")
+                        .value("https://shop.example.com/product"));
 
         verify(advertisementService).register(any(AdvertisementRequest.class));
     }
@@ -104,7 +109,8 @@ class AdvertisementControllerTest {
                     "status": "INVALID",
                     "advertisementType": "PURCHASE",
                     "startedAt": "2026-11-29T09:00:00Z",
-                    "expiredAt": "2026-12-29T09:00:00Z"
+                    "expiredAt": "2026-12-29T09:00:00Z",
+                    "landingUrl": "https://shop.example.com/product"
                 }
                 """;
 
@@ -132,7 +138,8 @@ class AdvertisementControllerTest {
                     "status": "ACTIVE",
                     "advertisementType": "PURCHASE",
                     "startedAt": "2026-11-29T09:00:00Z",
-                    "expiredAt": "2026-12-29T09:00:00Z"
+                    "expiredAt": "2026-12-29T09:00:00Z",
+                    "landingUrl": "https://shop.example.com/product"
                 }
                 """;
 
@@ -169,7 +176,8 @@ class AdvertisementControllerTest {
                 "PURCHASE",
                 createdAt,
                 startedAt,
-                expiredAt
+                expiredAt,
+                "https://shop.example.com/product/10"
         );
 
         when(advertisementService.getAdvertisement(10L))
@@ -189,7 +197,9 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.advertisementType").value("PURCHASE"))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.startedAt").exists())
-                .andExpect(jsonPath("$.expiredAt").exists());
+                .andExpect(jsonPath("$.expiredAt").exists())
+                .andExpect(jsonPath("$.landingUrl")
+                        .value("https://shop.example.com/product/10"));
 
         verify(advertisementService).getAdvertisement(10L);
     }
@@ -212,19 +222,50 @@ class AdvertisementControllerTest {
     @Test
     @DisplayName("광고 타입 누락 시 400 Bad Request 반환")
     void registerWithoutAdvertisementType() throws Exception {
+        // given
         String request = """
-            {
-                "advertiserId": 1,
-                "advertisementName": "V",
-                "budgetAmount": 1000000,
-                "impressionPrice": 100,
-                "conversionPrice": 10000,
-                "status": "ACTIVE",
-                "startedAt": "2026-11-29T09:00:00Z",
-                "expiredAt": "2026-12-29T09:00:00Z"
-            }
-            """;
+                {
+                    "advertiserId": 1,
+                    "advertisementName": "V",
+                    "budgetAmount": 1000000,
+                    "impressionPrice": 100,
+                    "conversionPrice": 10000,
+                    "status": "ACTIVE",
+                    "startedAt": "2026-11-29T09:00:00Z",
+                    "expiredAt": "2026-12-29T09:00:00Z",
+                    "landingUrl": "https://shop.example.com/product"
+                }
+                """;
 
+        // when & then
+        mockMvc.perform(post("/api/v1/advertisements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(advertisementService, never())
+                .register(any(AdvertisementRequest.class));
+    }
+
+    @Test
+    @DisplayName("랜딩 URL 누락 시 400 Bad Request 반환")
+    void registerWithoutLandingUrl() throws Exception {
+        // given
+        String request = """
+                {
+                    "advertiserId": 1,
+                    "advertisementName": "V",
+                    "budgetAmount": 1000000,
+                    "impressionPrice": 100,
+                    "conversionPrice": 10000,
+                    "status": "ACTIVE",
+                    "advertisementType": "PURCHASE",
+                    "startedAt": "2026-11-29T09:00:00Z",
+                    "expiredAt": "2026-12-29T09:00:00Z"
+                }
+                """;
+
+        // when & then
         mockMvc.perform(post("/api/v1/advertisements")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))

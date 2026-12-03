@@ -21,7 +21,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         AdvertiserExceptionHandler.class
 })
 class AdvertiserControllerTest {
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -62,11 +62,11 @@ class AdvertiserControllerTest {
         mockMvc.perform(post("/api/v1/advertisers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                            {
-                                "advertiserName": "A",
-                                "businessRegistrationNumber": "1234567890"
-                            }
-                            """))
+                                {
+                                    "advertiserName": "A",
+                                    "businessRegistrationNumber": "1234567890"
+                                }
+                                """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.advertiserId").value(1))
                 .andExpect(jsonPath("$.advertiserName").value("A"))
@@ -81,11 +81,11 @@ class AdvertiserControllerTest {
     void registerWithBlankAdvertiserName() throws Exception {
         // given
         String request = """
-            {
-                "advertiserName": "",
-                "businessRegistrationNumber": "1234567890"
-            }
-            """;
+                {
+                    "advertiserName": "",
+                    "businessRegistrationNumber": "1234567890"
+                }
+                """;
 
         // when & then
         mockMvc.perform(post("/api/v1/advertisers")
@@ -102,11 +102,11 @@ class AdvertiserControllerTest {
     void registerWithDuplicateBusinessRegistrationNumber() throws Exception {
         // given
         String request = """
-            {
-                "advertiserName": "A",
-                "businessRegistrationNumber": "1234567890"
-            }
-            """;
+                {
+                    "advertiserName": "A",
+                    "businessRegistrationNumber": "1234567890"
+                }
+                """;
 
         when(advertiserService.register(any(AdvertiserRequest.class)))
                 .thenThrow(new DuplicateBusinessRegistrationNumberException(
@@ -183,7 +183,8 @@ class AdvertiserControllerTest {
                 "PURCHASE",
                 createdAt,
                 Instant.parse("2026-12-01T00:00:00Z"),
-                Instant.parse("2026-12-31T23:59:59Z")
+                Instant.parse("2026-12-31T23:59:59Z"),
+                "https://shop.example.com/product/10"
         );
 
         AdvertiserDetailResponse response = new AdvertiserDetailResponse(
@@ -205,7 +206,9 @@ class AdvertiserControllerTest {
                 .andExpect(jsonPath("$.advertisements.length()").value(1))
                 .andExpect(jsonPath("$.advertisements[0].advertisementId").value(10))
                 .andExpect(jsonPath("$.advertisements[0].advertisementName").value("A 광고"))
-                .andExpect(jsonPath("$.advertisements[0].status").value("ACTIVE"));
+                .andExpect(jsonPath("$.advertisements[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.advertisements[0].landingUrl")
+                        .value("https://shop.example.com/product/10"));
 
         verify(advertiserService).getAdvertiserWithAdvertisementList(1L);
     }

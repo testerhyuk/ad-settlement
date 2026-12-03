@@ -14,16 +14,28 @@ import java.util.Optional;
 public class AdvertisementRanker {
     private final BiddingRankingProperties biddingRankingProperties;
 
-    public Optional<AdvertisementCandidate> rankSystem(
+    public Optional<AdvertisementRankingResult> rankSystem(
             List<AdvertisementCandidate> candidates
     ) {
         return candidates.stream()
-                .max(Comparator.comparing(candidate ->
-                        calculateEcpm(
-                                candidate.impressionPrice(),
-                                candidate.conversionPrice(),
-                                getExpectedConversions(candidate)
-                        )
+                .map(candidate -> {
+                    BigDecimal expectedConversions =
+                            getExpectedConversions(candidate);
+
+                    BigDecimal expectedEcpm = calculateEcpm(
+                            candidate.impressionPrice(),
+                            candidate.conversionPrice(),
+                            expectedConversions
+                    );
+
+                    return new AdvertisementRankingResult(
+                            candidate,
+                            expectedConversions,
+                            expectedEcpm
+                    );
+                })
+                .max(Comparator.comparing(
+                        AdvertisementRankingResult::expectedEcpm
                 ));
     }
 

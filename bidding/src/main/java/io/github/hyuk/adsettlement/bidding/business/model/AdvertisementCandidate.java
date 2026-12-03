@@ -14,6 +14,7 @@ public record AdvertisementCandidate(
         String advertisementType,
         Instant createdAt,
         Instant startedAt,
-        Instant expiredAt
+        Instant expiredAt,
+        String landingUrl
 ) {
 }

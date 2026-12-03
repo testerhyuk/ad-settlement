@@ -1,9 +1,12 @@
 package io.github.hyuk.adsettlement.bidding.business;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRanker;
+import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -16,8 +19,9 @@ public class BiddingService {
     private final PublisherPlacementQueryPort publisherPlacementQueryPort;
     private final AdvertisementCandidatesQueryPort advertisementCandidatesQueryPort;
     private final AdvertisementRanker advertisementRanker;
+    private final AdSelectionAppender adSelectionAppender;
 
-    public Optional<AdvertisementCandidate> requestAdvertisements(
+    public Optional<AdvertisementSelectionResult> requestAdvertisements(
             Long publisherId,
             Long placementId
     ) {
@@ -30,7 +34,21 @@ public class BiddingService {
         List<AdvertisementCandidate> candidates =
                 advertisementCandidatesQueryPort.findCandidates();
 
-        // 3. 광고 랭킹 산정
-        return advertisementRanker.rankSystem(candidates);
+        // 3. 광고 랭킹 산정 및 최종 후보 선정
+        Optional<AdvertisementRankingResult> rankingResult = advertisementRanker.rankSystem(candidates);
+
+        // 4. 최종 후보 저장
+        return rankingResult.map(result -> {
+            var adSelectionId = adSelectionAppender.append(
+                    result,
+                    publisherId,
+                    placementId
+            );
+
+            return new AdvertisementSelectionResult(
+                    adSelectionId,
+                    result.candidate()
+            );
+        });
     }
 }

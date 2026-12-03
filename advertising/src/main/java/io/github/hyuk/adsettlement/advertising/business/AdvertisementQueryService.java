@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,5 +22,11 @@ public class AdvertisementQueryService {
                 .stream()
                 .map(AdvertisementCandidate::from)
                 .toList();
+    }
+
+    public Long getAdvertiserIdByAdvertisementId(Long advertisementId) {
+        return advertisementRepository.findById(advertisementId)
+                .orElseThrow(() -> new AdvertiserNotFoundException("해당 광고주가 존재하지 않습니다."))
+                .getAdvertiser().getAdvertiserId();
     }
 }

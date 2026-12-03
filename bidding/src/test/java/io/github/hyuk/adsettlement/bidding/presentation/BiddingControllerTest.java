@@ -2,6 +2,7 @@ package io.github.hyuk.adsettlement.bidding.presentation;
 
 import io.github.hyuk.adsettlement.bidding.business.BiddingService;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -29,13 +31,23 @@ class BiddingControllerTest {
     private BiddingService biddingService;
 
     @Test
-    @DisplayName("광고 요청 시 선정된 광고 정보를 반환한다")
+    @DisplayName("광고 요청 시 선정된 광고 정보와 선정 ID를 반환한다")
     void requestAdvertisementSuccess() throws Exception {
         // given
+        UUID adSelectionId = UUID.fromString(
+                "550e8400-e29b-41d4-a716-446655440000"
+        );
+
         AdvertisementCandidate candidate = createCandidate();
 
+        AdvertisementSelectionResult selectionResult =
+                new AdvertisementSelectionResult(
+                        adSelectionId,
+                        candidate
+                );
+
         when(biddingService.requestAdvertisements(1L, 10L))
-                .thenReturn(Optional.of(candidate));
+                .thenReturn(Optional.of(selectionResult));
 
         // when & then
         mockMvc.perform(post("/api/v1/bidding/requests")
@@ -48,6 +60,8 @@ class BiddingControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.adSelectionId")
+                        .value(adSelectionId.toString()))
                 .andExpect(jsonPath("$.advertisementId").value(100L))
                 .andExpect(jsonPath("$.advertiserId").value(1L))
                 .andExpect(jsonPath("$.advertisementName").value("테스트 광고"))
@@ -55,7 +69,9 @@ class BiddingControllerTest {
                 .andExpect(jsonPath("$.impressionPrice").value(100))
                 .andExpect(jsonPath("$.conversionPrice").value(10000))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.advertisementType").value("PURCHASE"));
+                .andExpect(jsonPath("$.advertisementType").value("PURCHASE"))
+                .andExpect(jsonPath("$.landingUrl")
+                        .value("https://shop.example.com/product/1"));
 
         verify(biddingService).requestAdvertisements(1L, 10L);
     }
@@ -128,7 +144,8 @@ class BiddingControllerTest {
                 "PURCHASE",
                 Instant.parse("2026-11-30T00:00:00Z"),
                 Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-31T23:59:59Z")
+                Instant.parse("2026-12-31T23:59:59Z"),
+                "https://shop.example.com/product/1"
         );
     }
 }

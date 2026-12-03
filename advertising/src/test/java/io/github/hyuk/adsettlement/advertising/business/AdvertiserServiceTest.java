@@ -143,6 +143,7 @@ class AdvertiserServiceTest {
         when(advertisement.getConversionPrice()).thenReturn(BigDecimal.valueOf(5_000));
         when(advertisement.getStatus()).thenReturn(AdvertisementStatus.ACTIVE);
         when(advertisement.getAdvertisementType()).thenReturn(AdvertisementType.PURCHASE);
+        when(advertisement.getLandingUrl()).thenReturn("https://shop.example.com/product/10");
 
         when(advertisementReader.getAdvertisementList(1L))
                 .thenReturn(List.of(advertisement));
@@ -163,6 +164,7 @@ class AdvertiserServiceTest {
         assertEquals("A 광고", advertisementResponse.advertisementName());
         assertEquals(BigDecimal.valueOf(1_000_000), advertisementResponse.budgetAmount());
         assertEquals("ACTIVE", advertisementResponse.status());
+        assertEquals("https://shop.example.com/product/10", advertisementResponse.landingUrl());
 
         verify(advertiserReader).getById(1L);
         verify(advertisementReader).getAdvertisementList(1L);

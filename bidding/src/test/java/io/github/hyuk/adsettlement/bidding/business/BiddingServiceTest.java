@@ -1,9 +1,12 @@
 package io.github.hyuk.adsettlement.bidding.business;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRanker;
+import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +19,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -32,11 +36,14 @@ class BiddingServiceTest {
     @Mock
     private AdvertisementRanker advertisementRanker;
 
+    @Mock
+    private AdSelectionAppender adSelectionAppender;
+
     @InjectMocks
     private BiddingService biddingService;
 
     @Test
-    @DisplayName("광고 요청 시 지면 검증 후 후보 조회와 랭킹을 수행한다")
+    @DisplayName("광고 요청 시 지면 검증, 후보 조회, 랭킹 및 최종 후보 저장을 수행한다")
     void requestAdvertisementsSuccess() {
         // given
         List<AdvertisementCandidate> candidates =
@@ -45,26 +52,38 @@ class BiddingServiceTest {
         AdvertisementCandidate selectedCandidate =
                 createCandidate(1L);
 
-        Optional<AdvertisementCandidate> expected =
-                Optional.of(selectedCandidate);
+        AdvertisementRankingResult rankingResult =
+                new AdvertisementRankingResult(
+                        selectedCandidate,
+                        BigDecimal.valueOf(0.5),
+                        BigDecimal.valueOf(105000)
+                );
+
+        UUID adSelectionId = UUID.randomUUID();
 
         when(advertisementCandidatesQueryPort.findCandidates())
                 .thenReturn(candidates);
 
         when(advertisementRanker.rankSystem(candidates))
-                .thenReturn(expected);
+                .thenReturn(Optional.of(rankingResult));
+
+        when(adSelectionAppender.append(rankingResult, 1L, 10L))
+                .thenReturn(adSelectionId);
 
         // when
-        Optional<AdvertisementCandidate> result =
+        Optional<AdvertisementSelectionResult> result =
                 biddingService.requestAdvertisements(1L, 10L);
 
         // then
-        assertEquals(expected, result);
+        assertTrue(result.isPresent());
+        assertEquals(adSelectionId, result.get().adSelectionId());
+        assertEquals(selectedCandidate, result.get().candidate());
 
         InOrder inOrder = inOrder(
                 publisherPlacementQueryPort,
                 advertisementCandidatesQueryPort,
-                advertisementRanker
+                advertisementRanker,
+                adSelectionAppender
         );
 
         inOrder.verify(publisherPlacementQueryPort)
@@ -75,10 +94,13 @@ class BiddingServiceTest {
 
         inOrder.verify(advertisementRanker)
                 .rankSystem(candidates);
+
+        inOrder.verify(adSelectionAppender)
+                .append(rankingResult, 1L, 10L);
     }
 
     @Test
-    @DisplayName("광고 지면 검증에 실패하면 후보 조회와 랭킹을 수행하지 않는다")
+    @DisplayName("광고 지면 검증에 실패하면 후보 조회와 랭킹 및 저장을 수행하지 않는다")
     void requestAdvertisementsWithInvalidPlacement() {
         // given
         doThrow(new IllegalStateException("광고 지면 검증 실패"))
@@ -93,10 +115,11 @@ class BiddingServiceTest {
 
         verifyNoInteractions(advertisementCandidatesQueryPort);
         verifyNoInteractions(advertisementRanker);
+        verifyNoInteractions(adSelectionAppender);
     }
 
     @Test
-    @DisplayName("광고 후보가 없으면 빈 결과를 반환한다")
+    @DisplayName("광고 후보가 없으면 빈 결과를 반환하고 저장하지 않는다")
     void requestAdvertisementsWithEmptyCandidates() {
         // given
         List<AdvertisementCandidate> candidates = List.of();
@@ -108,7 +131,7 @@ class BiddingServiceTest {
                 .thenReturn(Optional.empty());
 
         // when
-        Optional<AdvertisementCandidate> result =
+        Optional<AdvertisementSelectionResult> result =
                 biddingService.requestAdvertisements(1L, 10L);
 
         // then
@@ -122,6 +145,8 @@ class BiddingServiceTest {
 
         verify(advertisementRanker)
                 .rankSystem(candidates);
+
+        verifyNoInteractions(adSelectionAppender);
     }
 
     private AdvertisementCandidate createCandidate(Long advertisementId) {
@@ -136,7 +161,8 @@ class BiddingServiceTest {
                 "PURCHASE",
                 Instant.parse("2026-11-30T00:00:00Z"),
                 Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-31T23:59:59Z")
+                Instant.parse("2026-12-31T23:59:59Z"),
+                "https://shop.example.com/product/1"
         );
     }
 }

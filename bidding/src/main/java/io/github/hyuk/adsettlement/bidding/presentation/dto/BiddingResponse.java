@@ -1,11 +1,14 @@
 package io.github.hyuk.adsettlement.bidding.presentation.dto;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 public record BiddingResponse(
+        UUID adSelectionId,
         Long advertisementId,
         Long advertiserId,
         String advertisementName,
@@ -16,10 +19,17 @@ public record BiddingResponse(
         String advertisementType,
         Instant createdAt,
         Instant startedAt,
-        Instant expiredAt
+        Instant expiredAt,
+        String landingUrl
 ) {
-    public static BiddingResponse from(AdvertisementCandidate candidate) {
+
+    public static BiddingResponse from(
+            AdvertisementSelectionResult result
+    ) {
+        AdvertisementCandidate candidate = result.candidate();
+
         return new BiddingResponse(
+                result.adSelectionId(),
                 candidate.advertisementId(),
                 candidate.advertiserId(),
                 candidate.advertisementName(),
@@ -30,7 +40,8 @@ public record BiddingResponse(
                 candidate.advertisementType(),
                 candidate.createdAt(),
                 candidate.startedAt(),
-                candidate.expiredAt()
+                candidate.expiredAt(),
+                candidate.landingUrl()
         );
     }
 }
