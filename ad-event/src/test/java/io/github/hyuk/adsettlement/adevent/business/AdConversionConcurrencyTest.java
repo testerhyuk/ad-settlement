@@ -84,13 +84,15 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
                 """
                 INSERT INTO advertiser (
                     advertiser_name,
+                    business_registration_number,
                     created_at
                 )
-                VALUES (?, ?)
+                VALUES (?, ?, ?)
                 RETURNING advertiser_id
                 """,
                 Long.class,
                 "테스트 광고주",
+                "1234567890",
                 OffsetDateTime.ofInstant(
                         clickedAt.minusSeconds(60),
                         ZoneOffset.UTC
