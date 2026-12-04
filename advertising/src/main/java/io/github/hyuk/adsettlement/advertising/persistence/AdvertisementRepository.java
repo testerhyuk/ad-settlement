@@ -27,8 +27,8 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
 
         3. 최소 잔여 예산 확인
         - 광고 타입별 최대 과금 가능 금액을 고려해 최소 잔여 예산을 충족해야 한다.
-        - PURCHASE: 노출단가 + (전환단가 × 5) -> 데이터가 없어서 임의로 5개 제한으로 설정함
-        - SIGN_UP, LEAD: 노출단가 + 전환단가
+        - PURCHASE: (노출단가 / 1000) + (전환단가 × 5) -> 데이터가 없어서 임의로 5개 제한으로 설정함
+        - SIGN_UP, LEAD: (노출단가 / 1000) + 전환단가
 
         4. 최종 후보 목록 반환
         - 위 조건을 모두 통과한 광고만 최종 후보 목록에 포함한다.
@@ -43,8 +43,8 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
           CASE
               WHEN a.advertisementType =
                   io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType.PURCHASE
-                  THEN a.impressionPrice + (a.conversionPrice * 5)
-              ELSE a.impressionPrice + a.conversionPrice
+                  THEN (a.impressionPrice / 1000) + (a.conversionPrice * 5)
+              ELSE (a.impressionPrice / 1000) + a.conversionPrice
           END
     """)
     List<Advertisement> findCandidates(
