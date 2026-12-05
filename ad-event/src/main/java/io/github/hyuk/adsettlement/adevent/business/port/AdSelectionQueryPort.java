@@ -1,5 +1,7 @@
 package io.github.hyuk.adsettlement.adevent.business.port;
 
+import io.github.hyuk.adsettlement.adevent.business.model.AdSelectionAdvertisementInfo;
+
 import java.util.UUID;
 
 public interface AdSelectionQueryPort {
@@ -7,5 +9,5 @@ public interface AdSelectionQueryPort {
 
     String getLandingUrl(UUID adSelectionId);
 
-    Long getAdvertisementIdByAdSelectionId(UUID adSelectionId);
+    AdSelectionAdvertisementInfo getAdvertisementIdAndAdvertisementTypeByAdSelectionId(UUID adSelectionId);
 }

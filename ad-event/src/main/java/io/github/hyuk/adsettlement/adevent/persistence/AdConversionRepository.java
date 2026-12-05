@@ -43,4 +43,7 @@ public interface AdConversionRepository extends JpaRepository<AdConversion, UUID
             Long advertiserId,
             String externalConversionId
     );
+
+    // PURCHASE 5회 제한
+    long countByClickId(UUID clickId);
 }
