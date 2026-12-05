@@ -6,6 +6,7 @@ import io.github.hyuk.adsettlement.adevent.persistence.AdClickRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -23,6 +24,11 @@ public class AdClickReader {
 
     public AdClick findByClickId(UUID clickId) {
         return adClickRepository.findById(clickId)
+                .orElseThrow(() -> new ClickIdNotFoundException("해당 광고를 클릭한 정보가 없습니다"));
+    }
+
+    public AdClick findByClickIdForUpdate(UUID clickId) {
+        return adClickRepository.findByClickIdForUpdate(clickId)
                 .orElseThrow(() -> new ClickIdNotFoundException("해당 광고를 클릭한 정보가 없습니다"));
     }
 }
