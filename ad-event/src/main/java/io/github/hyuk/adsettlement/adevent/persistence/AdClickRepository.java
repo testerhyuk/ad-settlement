@@ -1,8 +1,6 @@
 package io.github.hyuk.adsettlement.adevent.persistence;
 
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -35,16 +33,5 @@ public interface AdClickRepository extends JpaRepository<AdClick, UUID> {
             @Param("impressionId") UUID impressionId,
             @Param("receivedAt")Instant receivedAt,
             @Param("idempotencyKey") UUID idempotencyKey
-    );
-
-    // PURCHASE 5회 제한
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-        SELECT c
-        FROM AdClick c
-        WHERE c.clickId = :clickId
-    """)
-    Optional<AdClick> findByClickIdForUpdate(
-            @Param("clickId") UUID clickId
     );
 }
