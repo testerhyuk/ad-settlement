@@ -1,15 +1,11 @@
-
 package io.github.hyuk.adsettlement.adevent.business;
 
-import io.github.hyuk.adsettlement.adevent.business.model.AdSelectionAdvertisementInfo;
-import io.github.hyuk.adsettlement.adevent.business.model.AdSelectionAdvertisementType;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
 import io.github.hyuk.adsettlement.adevent.exception.ClickIdNotFoundException;
 import io.github.hyuk.adsettlement.adevent.exception.ConversionPeriodExpiredException;
 import io.github.hyuk.adsettlement.adevent.exception.ExternalConversionIdConflictException;
 import io.github.hyuk.adsettlement.adevent.exception.InvalidConversionTimeException;
-import io.github.hyuk.adsettlement.adevent.exception.PurchaseConversionLimitExceededException;
 import io.github.hyuk.adsettlement.adevent.implement.AdClickReader;
 import io.github.hyuk.adsettlement.adevent.implement.AdConversionAppender;
 import io.github.hyuk.adsettlement.adevent.implement.AdConversionReader;
@@ -19,12 +15,13 @@ import io.github.hyuk.adsettlement.adevent.persistence.AdConversion;
 import io.github.hyuk.adsettlement.adevent.presentation.dto.AdConversionRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Duration;
-import java.util.Optional;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +30,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AdConversionServiceTest {
-
     @Mock
     private AdClickReader adClickReader;
 
@@ -55,96 +51,86 @@ class AdConversionServiceTest {
     @InjectMocks
     private AdConversionService adConversionService;
 
-    private Fixture given(
-            AdSelectionAdvertisementType advertisementType,
-            Duration occurredAfterClick,
-            String externalConversionId
-    ) {
+    @Test
+    void 정상적으로_전환_요청시_신규_conversionId_반환() {
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+        String externalConversionId = "ORDER-001";
+
         AdClick adClick = AdClick.create(
                 UUID.randomUUID(),
                 UUID.randomUUID()
         );
 
         UUID clickId = adClick.getClickId();
-        UUID adSelectionId = UUID.randomUUID();
 
-        Long advertisementId = 1L;
-        Long advertiserId = 1L;
+        Instant clickedAt = adClick.getReceivedAt();
+        Instant occurredAt = clickedAt.plus(Duration.ofMinutes(1));
 
         AdConversionRequest request = new AdConversionRequest(
                 clickId,
                 externalConversionId,
-                adClick.getReceivedAt().plus(occurredAfterClick)
+                occurredAt
         );
 
-        when(adClickReader.findByClickIdForUpdate(clickId))
-                .thenReturn(adClick);
+        when(adClickReader.findByClickId(request.clickId())).thenReturn(adClick);
 
-        when(adImpressionReader.getAdSelectionIdByImpressionId(
-                adClick.getImpressionId()
-        )).thenReturn(adSelectionId);
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId()))
+                .thenReturn(adSelectionId);
 
-        when(adSelectionQueryPort
-                .getAdvertisementIdAndAdvertisementTypeByAdSelectionId(adSelectionId))
-                .thenReturn(new AdSelectionAdvertisementInfo(
-                        advertisementId,
-                        advertisementType
-                ));
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
 
-        when(advertisementQueryPort
-                .getAdvertiserIdByAdvertisementId(advertisementId))
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
                 .thenReturn(advertiserId);
-
-        return new Fixture(adClick, advertiserId, request);
-    }
-
-    @Test
-    void 정상적으로_전환_요청시_신규_conversionId_반환() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(1),
-                "ORDER-001"
-        );
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-001"))
-                .thenReturn(Optional.empty());
-
-        when(adConversionReader.countByClickId(fixture.adClick().getClickId()))
-                .thenReturn(0L);
 
         when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
                 .thenReturn(true);
 
-        UUID conversionId =
-                adConversionService.saveConversion(fixture.request());
+        ArgumentCaptor<AdConversion> captor = ArgumentCaptor.forClass(AdConversion.class);
+
+        // when
+        UUID conversionId = adConversionService.saveConversion(request);
+
+        // then
+        verify(adConversionAppender).appendIfAbsent(captor.capture());
+
+        AdConversion savedAdConversion = captor.getValue();
 
         assertNotNull(conversionId);
+        assertEquals(savedAdConversion.getConversionId(), conversionId);
 
-        verify(adClickReader)
-                .findByClickIdForUpdate(fixture.adClick().getClickId());
+        assertEquals(clickId, savedAdConversion.getClickId());
+        assertEquals(advertiserId, savedAdConversion.getAdvertiserId());
+        assertEquals(externalConversionId, savedAdConversion.getExternalConversionId());
+        assertEquals(occurredAt, savedAdConversion.getOccurredAt());
+        assertNotNull(savedAdConversion.getReceivedAt());
 
-        verify(adConversionAppender)
-                .appendIfAbsent(any(AdConversion.class));
+        verifyNoInteractions(adConversionReader);
     }
 
     @Test
     void 존재하지_않는_clickId가_전달되면_ClickIdNotFoundException_발생() {
+        // given
         AdConversionRequest request = new AdConversionRequest(
                 UUID.randomUUID(),
                 "ORDER-001",
-                java.time.Instant.now()
+                Instant.now()
         );
 
-        when(adClickReader.findByClickIdForUpdate(request.clickId()))
-                .thenThrow(new ClickIdNotFoundException(
-                        "해당 광고를 클릭한 정보가 없습니다."
-                ));
+        // when
+        when(adClickReader.findByClickId(request.clickId()))
+                .thenThrow(new ClickIdNotFoundException("해당 광고를 클릭한 정보가 없습니다"));
 
+        // then
         assertThrows(
                 ClickIdNotFoundException.class,
                 () -> adConversionService.saveConversion(request)
         );
+
+        verify(adClickReader).findByClickId(request.clickId());
 
         verifyNoInteractions(
                 adImpressionReader,
@@ -157,239 +143,275 @@ class AdConversionServiceTest {
 
     @Test
     void 클릭_이후가_아닌_시점에_전환_발생시_InvalidConversionTimeException_발생() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ZERO,
-                "ORDER-001"
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+
+        AdClick adClick = AdClick.create(
+                UUID.randomUUID(),
+                UUID.randomUUID()
         );
 
+        UUID clickId = adClick.getClickId();
+
+        Instant clickedAt = adClick.getReceivedAt();
+        Instant occurredAt = clickedAt.minus(Duration.ofMinutes(5));
+
+        AdConversionRequest request = new AdConversionRequest(
+                clickId,
+                "ORDER-001",
+                occurredAt
+        );
+
+        when(adClickReader.findByClickId(clickId)).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
+
+        // when & then
         assertThrows(
                 InvalidConversionTimeException.class,
-                () -> adConversionService.saveConversion(fixture.request())
+                () -> adConversionService.saveConversion(request)
         );
 
-        verifyNoInteractions(adConversionAppender, adConversionReader);
+        verifyNoMoreInteractions(
+                adConversionAppender,
+                adConversionReader
+        );
     }
 
     @Test
     void 클릭_후_7일_초과되면_ConversionPeriodExpiredException_발생() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofDays(8),
-                "ORDER-001"
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+
+        AdClick adClick = AdClick.create(
+                UUID.randomUUID(),
+                UUID.randomUUID()
         );
 
+        UUID clickId = adClick.getClickId();
+
+        Instant clickedAt = adClick.getReceivedAt();
+        Instant occurredAt = clickedAt.plus(Duration.ofDays(8));
+
+        AdConversionRequest request = new AdConversionRequest(
+                clickId,
+                "ORDER-001",
+                occurredAt
+        );
+
+        when(adClickReader.findByClickId(clickId)).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
+
+        // when & then
         assertThrows(
                 ConversionPeriodExpiredException.class,
-                () -> adConversionService.saveConversion(fixture.request())
+                () -> adConversionService.saveConversion(request)
         );
 
-        verifyNoInteractions(adConversionAppender, adConversionReader);
+        verifyNoInteractions(
+                adConversionAppender,
+                adConversionReader
+        );
     }
 
     @Test
     void 클릭_이후_정확히_7일째에는_전환되어야_한다() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofDays(7),
-                "ORDER-001"
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+        String externalConversionId = "ORDER-001";
+
+        AdClick adClick = AdClick.create(
+                UUID.randomUUID(),
+                UUID.randomUUID()
         );
 
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-001"))
-                .thenReturn(Optional.empty());
+        UUID clickId = adClick.getClickId();
 
-        when(adConversionReader.countByClickId(fixture.adClick().getClickId()))
-                .thenReturn(0L);
+        Instant clickedAt = adClick.getReceivedAt();
+        Instant occurredAt = clickedAt.plus(Duration.ofDays(7));
+
+        AdConversionRequest request = new AdConversionRequest(
+                clickId,
+                externalConversionId,
+                occurredAt
+        );
+
+        when(adClickReader.findByClickId(clickId)).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
 
         when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
                 .thenReturn(true);
 
-        assertNotNull(adConversionService.saveConversion(fixture.request()));
+        ArgumentCaptor<AdConversion> captor = ArgumentCaptor.forClass(AdConversion.class);
+
+        // when
+        UUID conversionId = adConversionService.saveConversion(request);
+
+        verify(adConversionAppender).appendIfAbsent(captor.capture());
+
+        AdConversion savedAdConversion = captor.getValue();
+
+        assertNotNull(conversionId);
+        assertEquals(savedAdConversion.getConversionId(), conversionId);
+
+        assertEquals(clickId, savedAdConversion.getClickId());
+        assertEquals(advertiserId, savedAdConversion.getAdvertiserId());
+        assertEquals(externalConversionId, savedAdConversion.getExternalConversionId());
+        assertEquals(occurredAt, savedAdConversion.getOccurredAt());
+        assertNotNull(savedAdConversion.getReceivedAt());
+
+        verifyNoInteractions(adConversionReader);
+    }
+
+    @Test
+    void 중복_전환일_경우_기존_conversionId_반환() {
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+        String externalConversionId = "ORDER-001";
+
+        AdClick adClick = AdClick.create(
+                UUID.randomUUID(),
+                UUID.randomUUID()
+        );
+
+        UUID clickId = adClick.getClickId();
+
+        Instant clickedAt = adClick.getReceivedAt();
+        Instant occurredAt = clickedAt.plus(Duration.ofMinutes(5));
+
+        AdConversionRequest request = new AdConversionRequest(
+                clickId,
+                externalConversionId,
+                occurredAt
+        );
+
+        AdConversion adConversion = AdConversion.create(
+                clickId,
+                advertiserId,
+                externalConversionId,
+                occurredAt
+        );
+
+        when(adClickReader.findByClickId(clickId)).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
+
+        when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
+                .thenReturn(false);
+
+        when(adConversionReader.findByAdvertiserIdAndExternalConversionId(
+                advertiserId,
+                externalConversionId
+        )).thenReturn(adConversion);
+
+        // when
+        UUID conversionId = adConversionService.saveConversion(request);
+
+        // then
+
+        assertEquals(adConversion.getConversionId(), conversionId);
 
         verify(adConversionAppender).appendIfAbsent(any(AdConversion.class));
+
+        verify(adConversionReader)
+                .findByAdvertiserIdAndExternalConversionId(
+                        advertiserId,
+                        externalConversionId
+                );
     }
 
     @Test
-    void 기존_전환이면_기존_conversionId를_반환한다() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(5),
-                "ORDER-001"
-        );
+    void 동일한_전환_ID에_다른_클릭_ID일_경우_ExternalConversionIdConflictException_발생() {
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+        String externalConversionId = "ORDER-001";
 
-        AdConversion existing = AdConversion.create(
-                fixture.adClick().getClickId(),
-                fixture.advertiserId(),
-                "ORDER-001",
-                fixture.request().occurredAt()
-        );
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-001"))
-                .thenReturn(Optional.of(existing));
-
-        UUID conversionId =
-                adConversionService.saveConversion(fixture.request());
-
-        assertEquals(existing.getConversionId(), conversionId);
-
-        verify(adConversionReader, never())
-                .countByClickId(any(UUID.class));
-
-        verify(adConversionAppender, never())
-                .appendIfAbsent(any(AdConversion.class));
-    }
-
-    @Test
-    void 동일한_전환_ID에_다른_클릭_ID라면_예외가_발생한다() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(5),
-                "ORDER-001"
-        );
-
-        AdConversion existing = AdConversion.create(
+        AdClick adClick = AdClick.create(
                 UUID.randomUUID(),
-                fixture.advertiserId(),
-                "ORDER-001",
-                fixture.request().occurredAt()
+                UUID.randomUUID()
         );
 
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-001"))
-                .thenReturn(Optional.of(existing));
+        UUID clickId = adClick.getClickId();
 
+        Instant clickedAt = adClick.getReceivedAt();
+        Instant occurredAt = clickedAt.plus(Duration.ofMinutes(5));
+
+        AdConversionRequest request = new AdConversionRequest(
+                clickId,
+                externalConversionId,
+                occurredAt
+        );
+
+        AdConversion adConversion = AdConversion.create(
+                UUID.randomUUID(),
+                advertiserId,
+                externalConversionId,
+                occurredAt
+        );
+
+        when(adClickReader.findByClickId(clickId)).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
+
+        when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
+                .thenReturn(false);
+
+        when(adConversionReader.findByAdvertiserIdAndExternalConversionId(
+                advertiserId,
+                externalConversionId
+        )).thenReturn(adConversion);
+
+        // when & then
         assertThrows(
                 ExternalConversionIdConflictException.class,
-                () -> adConversionService.saveConversion(fixture.request())
+                () -> adConversionService.saveConversion(request)
         );
-
-        verify(adConversionAppender, never())
-                .appendIfAbsent(any(AdConversion.class));
-    }
-
-    @Test
-    void PURCHASE_4건이_저장된_상태에서_5번째_전환은_허용한다() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(1),
-                "ORDER-005"
-        );
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-005"))
-                .thenReturn(Optional.empty());
-
-        when(adConversionReader.countByClickId(fixture.adClick().getClickId()))
-                .thenReturn(4L);
-
-        when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
-                .thenReturn(true);
-
-        assertNotNull(adConversionService.saveConversion(fixture.request()));
-
-        verify(adConversionAppender).appendIfAbsent(any(AdConversion.class));
-    }
-
-    @Test
-    void PURCHASE_5건이_저장된_상태에서_6번째_전환은_거부한다() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(1),
-                "ORDER-006"
-        );
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-006"))
-                .thenReturn(Optional.empty());
-
-        when(adConversionReader.countByClickId(fixture.adClick().getClickId()))
-                .thenReturn(5L);
-
-        assertThrows(
-                PurchaseConversionLimitExceededException.class,
-                () -> adConversionService.saveConversion(fixture.request())
-        );
-
-        verify(adConversionAppender, never())
-                .appendIfAbsent(any(AdConversion.class));
-    }
-
-    @Test
-    void SIGN_UP은_PURCHASE_5회_제한을_적용하지_않는다() {
-        Fixture fixture = given(
-                AdSelectionAdvertisementType.SIGN_UP,
-                Duration.ofMinutes(1),
-                "SIGNUP-001"
-        );
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "SIGNUP-001"))
-                .thenReturn(Optional.empty());
-
-        when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
-                .thenReturn(true);
-
-        assertNotNull(adConversionService.saveConversion(fixture.request()));
-
-        verify(adConversionReader, never())
-                .countByClickId(any(UUID.class));
-
-        verify(adConversionAppender).appendIfAbsent(any(AdConversion.class));
-    }
-
-    @Test
-    void 서로_다른_clickId는_각각_독립적으로_전환_횟수를_계산한다() {
-        Fixture firstClick = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(1),
-                "ORDER-FIRST"
-        );
-
-        Fixture secondClick = given(
-                AdSelectionAdvertisementType.PURCHASE,
-                Duration.ofMinutes(1),
-                "ORDER-SECOND"
-        );
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-FIRST"))
-                .thenReturn(Optional.empty());
-
-        when(adConversionReader
-                .findOptionalByAdvertiserIdAndExternalConversionId(1L, "ORDER-SECOND"))
-                .thenReturn(Optional.empty());
-
-        when(adConversionReader.countByClickId(firstClick.adClick().getClickId()))
-                .thenReturn(5L);
-
-        when(adConversionReader.countByClickId(secondClick.adClick().getClickId()))
-                .thenReturn(0L);
-
-        when(adConversionAppender.appendIfAbsent(any(AdConversion.class)))
-                .thenReturn(true);
-
-        assertThrows(
-                PurchaseConversionLimitExceededException.class,
-                () -> adConversionService.saveConversion(firstClick.request())
-        );
-
-        assertNotNull(
-                adConversionService.saveConversion(secondClick.request())
-        );
-
-        verify(adConversionReader)
-                .countByClickId(firstClick.adClick().getClickId());
-
-        verify(adConversionReader)
-                .countByClickId(secondClick.adClick().getClickId());
-    }
-
-    private record Fixture(
-            AdClick adClick,
-            Long advertiserId,
-            AdConversionRequest request
-    ) {
     }
 }

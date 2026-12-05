@@ -1,10 +1,7 @@
 package io.github.hyuk.adsettlement.adapter.bidding;
 
-import io.github.hyuk.adsettlement.adevent.business.model.AdSelectionAdvertisementInfo;
-import io.github.hyuk.adsettlement.adevent.business.model.AdSelectionAdvertisementType;
 import io.github.hyuk.adsettlement.bidding.business.AdSelectionQueryService;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
-import io.github.hyuk.adsettlement.bidding.business.model.AdSelectionInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -26,14 +23,7 @@ public class AdSelectionQueryAdapter implements AdSelectionQueryPort {
     }
 
     @Override
-    public AdSelectionAdvertisementInfo getAdvertisementIdAndAdvertisementTypeByAdSelectionId(UUID adSelectionId) {
-        AdSelectionInfo adSelectionAdvertisementInfo = adSelectionQueryService.getAdvertisementIdAndAdvertisementTypeByAdSelectionId(adSelectionId);
-
-        return AdSelectionAdvertisementInfo.from(
-                adSelectionAdvertisementInfo.advertisementId(),
-                AdSelectionAdvertisementType.valueOf(
-                        adSelectionAdvertisementInfo.advertisementType()
-                )
-        );
+    public Long getAdvertisementIdByAdSelectionId(UUID adSelectionId) {
+        return adSelectionQueryService.getAdvertisementIdByAdSelectionId(adSelectionId);
     }
 }

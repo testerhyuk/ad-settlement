@@ -72,13 +72,4 @@ public class AdEventExceptionHandler {
                 .status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
     }
-
-    @ExceptionHandler(PurchaseConversionLimitExceededException.class)
-    public ResponseEntity<Map<String, String>> handlePurchaseConversionLimitExceeded(
-            ExternalConversionIdConflictException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(Map.of("message", exception.getMessage()));
-    }
 }
