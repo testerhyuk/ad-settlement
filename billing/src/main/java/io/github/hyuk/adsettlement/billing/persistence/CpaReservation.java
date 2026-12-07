@@ -1,0 +1,59 @@
+package io.github.hyuk.adsettlement.billing.persistence;
+
+import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "cpa_reservation")
+@Getter
+public class CpaReservation {
+    @Id
+    @Column(name = "reservation_id")
+    private UUID reservationId;
+    @Column(name = "advertiser_id", nullable = false)
+    private Long advertiserId;
+    @Column(name = "impression_id", nullable = false, unique = true)
+    private UUID impressionId;
+    @Column(name = "reservation_amount", nullable = false, precision = 19, scale = 3)
+    private BigDecimal reservationAmount;
+    @Column(name = "status", nullable = false, length = 20)
+    @Enumerated(EnumType.STRING)
+    private ReservationStatus status;
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
+    @Column(name = "updated_at")
+    private Instant updatedAt;
+
+    public static CpaReservation create(
+            Long advertiserId,
+            UUID impressionId,
+            BigDecimal reservationAmount,
+            Instant expiresAt
+    ) {
+        CpaReservation cpaReservation = new CpaReservation();
+
+        cpaReservation.reservationId = UUID.randomUUID();
+        cpaReservation.advertiserId = advertiserId;
+        cpaReservation.impressionId = impressionId;
+        cpaReservation.reservationAmount = reservationAmount;
+        cpaReservation.status = ReservationStatus.RESERVED;
+        cpaReservation.createdAt = Instant.now();
+        cpaReservation.expiresAt = expiresAt;
+
+        return cpaReservation;
+    }
+
+    public void updateUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+}

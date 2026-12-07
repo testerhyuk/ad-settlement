@@ -26,9 +26,9 @@ public class Advertisement {
     private String advertisementName;
     @Column(name = "budget_amount", precision = 19, scale = 2, nullable = false)
     private BigDecimal budgetAmount;
-    @Column(name = "impression_price", precision = 19, scale = 2, nullable = false)
+    @Column(name = "impression_price", precision = 19, nullable = false)
     private BigDecimal impressionPrice;
-    @Column(name = "conversion_price", precision = 19, scale = 2, nullable = false)
+    @Column(name = "conversion_price", precision = 19, nullable = false)
     private BigDecimal conversionPrice;
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)

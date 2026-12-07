@@ -2,10 +2,12 @@ package io.github.hyuk.adsettlement.advertising.persistence;
 
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -49,5 +51,16 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
     """)
     List<Advertisement> findCandidates(
             @Param("now") Instant now
+    );
+
+    @Modifying
+    @Query(value = """
+    UPDATE advertisement
+    SET budget_amount = budget_amount - :deductionAmount
+    WHERE advertisement_id = :advertisementId
+    """, nativeQuery = true)
+    int deductBudget(
+            @Param("advertisementId") Long advertisementId,
+            @Param("deductionAmount") BigDecimal deductionAmount
     );
 }

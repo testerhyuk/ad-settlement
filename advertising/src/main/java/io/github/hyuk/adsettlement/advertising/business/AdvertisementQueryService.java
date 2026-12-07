@@ -1,12 +1,13 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
-import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -26,7 +27,12 @@ public class AdvertisementQueryService {
 
     public Long getAdvertiserIdByAdvertisementId(Long advertisementId) {
         return advertisementRepository.findById(advertisementId)
-                .orElseThrow(() -> new AdvertiserNotFoundException("해당 광고주가 존재하지 않습니다."))
+                .orElseThrow(() -> new AdvertisementNotFoundException("해당 광고가 존재하지 않습니다."))
                 .getAdvertiser().getAdvertiserId();
+    }
+
+    @Transactional
+    public int deduct(Long advertisementId, BigDecimal deductionAmount) {
+        return advertisementRepository.deductBudget(advertisementId, deductionAmount);
     }
 }

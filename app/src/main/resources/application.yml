@@ -16,3 +16,7 @@ bidding:
   ranking:
     expected-conversions-per-thousand-impressions: 0.6
     purchase-expected-conversions-per-thousand-impressions: 0.5
+
+billing:
+  reservation:
+    expiration-duration: 1
