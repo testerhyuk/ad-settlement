@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.billing.persistence;
 
+import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -20,6 +21,11 @@ public class CpaReservation {
     private UUID reservationId;
     @Column(name = "advertiser_id", nullable = false)
     private Long advertiserId;
+    @Column(name = "advertisement_id", nullable = false)
+    private Long advertisementId;
+    @Column(name = "advertisement_type", nullable = false, length = 10)
+    @Enumerated(EnumType.STRING)
+    private AdvertisementType advertisementType;
     @Column(name = "impression_id", nullable = false, unique = true)
     private UUID impressionId;
     @Column(name = "reservation_amount", nullable = false, precision = 19, scale = 3)
@@ -36,6 +42,8 @@ public class CpaReservation {
 
     public static CpaReservation create(
             Long advertiserId,
+            Long advertisementId,
+            AdvertisementType advertisementType,
             UUID impressionId,
             BigDecimal reservationAmount,
             Instant expiresAt
@@ -44,6 +52,8 @@ public class CpaReservation {
 
         cpaReservation.reservationId = UUID.randomUUID();
         cpaReservation.advertiserId = advertiserId;
+        cpaReservation.advertisementId = advertisementId;
+        cpaReservation.advertisementType = advertisementType;
         cpaReservation.impressionId = impressionId;
         cpaReservation.reservationAmount = reservationAmount;
         cpaReservation.status = ReservationStatus.RESERVED;

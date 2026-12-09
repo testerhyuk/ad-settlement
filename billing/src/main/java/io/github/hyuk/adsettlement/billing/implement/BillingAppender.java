@@ -18,11 +18,12 @@ public class BillingAppender {
     private final BillingRepository billingRepository;
 
     public BillingInfo saveBilling(
-            Long advertiserId, UUID impressionId, UUID conversionId,
+            Long advertiserId, Long advertisementId, UUID impressionId, UUID conversionId,
             BillingType billingType, BigDecimal billingAmount
     ) {
         Billing billing = Billing.create(
                 advertiserId,
+                advertisementId,
                 impressionId,
                 conversionId,
                 billingType,

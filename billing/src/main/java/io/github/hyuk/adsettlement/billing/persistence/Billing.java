@@ -20,6 +20,8 @@ public class Billing {
     private UUID billingId;
     @Column(name = "advertiser_id", nullable = false)
     private Long advertiserId;
+    @Column(name = "advertisement_id", nullable = false)
+    private Long advertisementId;
     @Column(name = "impression_id", nullable = false)
     private UUID impressionId;
     @Column(name = "conversion_id")
@@ -33,13 +35,14 @@ public class Billing {
     private Instant createdAt;
 
     public static Billing create(
-            Long advertiserId, UUID impressionId, UUID conversionId,
+            Long advertiserId, Long advertisementId, UUID impressionId, UUID conversionId,
             BillingType billingType, BigDecimal billingAmount
     ) {
         Billing billing = new Billing();
 
         billing.billingId = UUID.randomUUID();
         billing.advertiserId = advertiserId;
+        billing.advertisementId = advertisementId;
         billing.impressionId = impressionId;
         billing.conversionId = conversionId;
         billing.billingType = billingType;

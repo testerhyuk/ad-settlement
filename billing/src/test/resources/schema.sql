@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS ad_conversion (
 CREATE TABLE IF NOT EXISTS billing (
     billing_id UUID PRIMARY KEY,
     advertiser_id BIGINT NOT NULL REFERENCES advertiser(advertiser_id),
+    advertisement_id BIGINT NOT NULL,
     impression_id UUID NOT NULL REFERENCES ad_impression(impression_id),
     conversion_id UUID NULL REFERENCES ad_conversion(conversion_id),
     billing_type VARCHAR(10) NOT NULL CHECK (billing_type IN ('CPM', 'CPA')),
@@ -48,6 +49,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_billing_conversion
 CREATE TABLE IF NOT EXISTS cpa_reservation (
     reservation_id UUID PRIMARY KEY,
     advertiser_id BIGINT NOT NULL REFERENCES advertiser(advertiser_id),
+    advertisement_id BIGINT NOT NULL,
+    advertisement_type VARCHAR(10) NOT NULL CHECK (advertisement_type IN ('PURCHASE', 'SIGN_UP', 'LEAD')),
     impression_id UUID NOT NULL UNIQUE REFERENCES ad_impression(impression_id),
     reservation_amount NUMERIC(19, 3) NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('RESERVED', 'CONFIRMED', 'REFUNDED')),

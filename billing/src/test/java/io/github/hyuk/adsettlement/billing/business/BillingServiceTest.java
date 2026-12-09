@@ -4,6 +4,7 @@ import io.github.hyuk.adsettlement.billing.exception.AdvertisementNotFoundExcept
 import io.github.hyuk.adsettlement.billing.exception.CpaReservationNotFoundException;
 import io.github.hyuk.adsettlement.billing.persistence.Billing;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservation;
+import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import io.github.hyuk.adsettlement.billing.support.BillingIntegrationTestSupport;
@@ -67,6 +68,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         Billing billing = billingRepository.findAll().getFirst();
 
         assertEquals(BillingType.CPM, billing.getBillingType());
+        assertEquals(fixture.advertisementId(), billing.getAdvertisementId());
         assertEquals(
                 0,
                 billing.getBillingAmount().compareTo(new BigDecimal("1.500"))
@@ -76,6 +78,9 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         CpaReservation reservation = cpaReservationRepository.findAll().getFirst();
 
         assertEquals(ReservationStatus.RESERVED, reservation.getStatus());
+        // 선정 시점의 광고 ID와 광고 타입이 스냅샷으로 저장된다
+        assertEquals(fixture.advertisementId(), reservation.getAdvertisementId());
+        assertEquals(AdvertisementType.SIGN_UP, reservation.getAdvertisementType());
         assertEquals(
                 0,
                 reservation.getReservationAmount().compareTo(CONVERSION_PRICE)
@@ -139,6 +144,25 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         // 앞서 저장한 과금과 예약도 롤백되어야 한다.
         assertEquals(0L, billingRepository.count());
         assertEquals(0L, cpaReservationRepository.count());
+    }
+
+    @Test
+    void 정의되지_않은_광고_타입이면_예외가_발생하고_과금과_CPA_예약_저장도_롤백한다() {
+
+        // given
+        TestFixture fixture = createFixture(1, "UNKNOWN");
+        var impression = fixture.impressions().getFirst();
+
+        // when & then
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> billingService.deduct(impression.impressionId())
+        );
+
+        // 광고 타입 변환 전에 저장한 CPM 과금도 롤백되어야 한다
+        assertEquals(0L, billingRepository.count());
+        assertEquals(0L, cpaReservationRepository.count());
+        verify(advertisementQueryPort, never()).deduct(any(), any());
     }
 
     // ===== 전환 과금 (deductCpa) =====
@@ -252,6 +276,33 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
     }
 
     @Test
+    void 전환_과금은_노출과_광고_선정_정보를_조회하지_않고_예약의_스냅샷_값을_사용한다() {
+
+        // given
+        TestFixture fixture = createFixture(1, "SIGN_UP");
+        UUID impressionId = fixture.impressions().getFirst().impressionId();
+
+        billingService.deduct(impressionId);
+        updateReservationStatus(impressionId, ReservationStatus.REFUNDED);
+        clearInvocations(adImpressionQueryPort, adSelectionQueryPort, advertisementQueryPort);
+
+        UUID conversionId = createConversion();
+
+        // when
+        // REFUNDED 경로: 광고 ID로 예산을 다시 차감해야 하는 분기
+        billingService.deductCpa(impressionId, conversionId);
+
+        // then
+        // 다른 모듈의 노출/광고 선정 정보를 조회하지 않는다
+        verify(adImpressionQueryPort, never()).getAdSelectionIdByImpressionId(any());
+        verify(adSelectionQueryPort, never()).getAdSelection(any());
+
+        // 예약에 저장된 광고 ID로 예산을 차감하고 과금한다
+        verifyConversionPriceDeducted(fixture, 1);
+        assertCpaBilling(impressionId, conversionId);
+    }
+
+    @Test
     void CPA_예약이_없으면_예외가_발생하고_과금하지_않는다() {
 
         // given
@@ -299,6 +350,8 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
 
         assertEquals(BillingType.CPA, cpaBilling.getBillingType());
         assertEquals(impressionId, cpaBilling.getImpressionId());
+        // CPA 과금의 광고 ID는 예약에 저장된 스냅샷 값을 사용한다
+        assertEquals(reservation(impressionId).getAdvertisementId(), cpaBilling.getAdvertisementId());
         assertEquals(0, cpaBilling.getBillingAmount().compareTo(CONVERSION_PRICE));
     }
 
@@ -314,13 +367,17 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
     }
 
     private ReservationStatus reservationStatus(UUID impressionId) {
+        return reservation(impressionId).getStatus();
+    }
+
+    private CpaReservation reservation(UUID impressionId) {
         List<CpaReservation> reservations = cpaReservationRepository.findAll().stream()
                 .filter(reservation -> impressionId.equals(reservation.getImpressionId()))
                 .toList();
 
         assertEquals(1, reservations.size());
 
-        return reservations.getFirst().getStatus();
+        return reservations.getFirst();
     }
 
     private void updateReservationStatus(UUID impressionId, ReservationStatus status) {

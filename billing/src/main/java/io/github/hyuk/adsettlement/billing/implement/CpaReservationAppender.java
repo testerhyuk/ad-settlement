@@ -3,6 +3,7 @@ package io.github.hyuk.adsettlement.billing.implement;
 import io.github.hyuk.adsettlement.billing.business.model.CpaReservationInfo;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservation;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservationRepository;
+import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,12 +19,16 @@ public class CpaReservationAppender {
 
     public void saveCpaReservation(
             Long advertiserId,
+            Long advertisementId,
+            AdvertisementType advertisementType,
             UUID impressionId,
             BigDecimal reservationAmount,
             Instant expiresAt
     ) {
         CpaReservation reservation = CpaReservation.create(
                 advertiserId,
+                advertisementId,
+                advertisementType,
                 impressionId,
                 reservationAmount,
                 expiresAt

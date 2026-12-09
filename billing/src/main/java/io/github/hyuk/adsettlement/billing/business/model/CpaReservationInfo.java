@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.billing.business.model;
 
+import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 
 import java.math.BigDecimal;
@@ -9,6 +10,8 @@ import java.util.UUID;
 public record CpaReservationInfo(
         UUID reservationId,
         Long advertiserId,
+        Long advertisementId,
+        AdvertisementType advertisementType,
         UUID impressionId,
         BigDecimal reservationAmount,
         ReservationStatus status,
@@ -19,6 +22,8 @@ public record CpaReservationInfo(
     public static CpaReservationInfo from(
             UUID reservationId,
             Long advertiserId,
+            Long advertisementId,
+            AdvertisementType advertisementType,
             UUID impressionId,
             BigDecimal reservationAmount,
             ReservationStatus status,
@@ -29,6 +34,8 @@ public record CpaReservationInfo(
         return new CpaReservationInfo(
                 reservationId,
                 advertiserId,
+                advertisementId,
+                advertisementType,
                 impressionId,
                 reservationAmount,
                 status,

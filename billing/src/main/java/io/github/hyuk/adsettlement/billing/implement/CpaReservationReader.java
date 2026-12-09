@@ -18,6 +18,8 @@ public class CpaReservationReader {
                 .map(reservation -> CpaReservationInfo.from(
                         reservation.getReservationId(),
                         reservation.getAdvertiserId(),
+                        reservation.getAdvertisementId(),
+                        reservation.getAdvertisementType(),
                         reservation.getImpressionId(),
                         reservation.getReservationAmount(),
                         reservation.getStatus(),

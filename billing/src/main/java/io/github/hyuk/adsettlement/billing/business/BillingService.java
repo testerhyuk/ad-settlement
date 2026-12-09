@@ -11,6 +11,7 @@ import io.github.hyuk.adsettlement.billing.implement.BillingAppender;
 import io.github.hyuk.adsettlement.billing.implement.BillingReader;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationAppender;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
+import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import jakarta.transaction.Transactional;
@@ -68,6 +69,7 @@ public class BillingService {
         //     - billingType = CPM
         BillingInfo billingInfo = billingAppender.saveBilling(
                 advertiserId,
+                adSelectionInfo.advertisementId(),
                 impressionId,
                 null,
                 BillingType.CPM,
@@ -78,10 +80,14 @@ public class BillingService {
         //     - cpa_reservation 테이블
         //     - status = RESERVED
         //     - expiresAt = 현재 시각 + 1시간
+        //     - 광고 ID, 광고 타입은 선정 시점 값을 스냅샷으로 저장
         Instant expiresAt = billingInfo.createdAt().plus(Duration.ofHours(billingProperties.reservation().expirationDuration()));
+        AdvertisementType advertisementType = AdvertisementType.valueOf(adSelectionInfo.advertisementType());
 
         cpaReservationAppender.saveCpaReservation(
                 advertiserId,
+                adSelectionInfo.advertisementId(),
+                advertisementType,
                 impressionId,
                 conversionPrice,
                 expiresAt
@@ -103,9 +109,6 @@ public class BillingService {
     }
 
     private void deductCpaByReservationStatus(CpaReservationInfo cpaReservationInfo, UUID conversionId) {
-        UUID adSelectionId = adImpressionQueryPort.getAdSelectionIdByImpressionId(cpaReservationInfo.impressionId());
-        AdSelectionInfo adSelectionInfo = adSelectionQueryPort.getAdSelection(adSelectionId);
-
         ReservationStatus status = cpaReservationInfo.status();
 
         if (status.equals(ReservationStatus.RESERVED)) {
@@ -118,7 +121,7 @@ public class BillingService {
                     "상태 업데이트에 실패했습니다 reservationId=" + cpaReservationInfo.reservationId()
             );
         } else if (status.equals(ReservationStatus.REFUNDED)) {
-            Long advertisementId = adSelectionInfo.advertisementId();
+            Long advertisementId = cpaReservationInfo.advertisementId();
             BigDecimal reservedAmount = cpaReservationInfo.reservationAmount();
 
             int deducted = advertisementQueryPort.deduct(advertisementId, reservedAmount);
@@ -140,14 +143,14 @@ public class BillingService {
             );
 
             Integer purchaseLimit = billingProperties.conversion().purchaseMaxBillingCount();
-            String advertisementType = adSelectionInfo.advertisementType();
+            AdvertisementType advertisementType = cpaReservationInfo.advertisementType();
 
             // PURCHASE 제한 검증
-            if (!advertisementType.equals("PURCHASE") || countPurchase >= purchaseLimit) {
+            if (advertisementType != AdvertisementType.PURCHASE || countPurchase >= purchaseLimit) {
                 return;
             }
 
-            Long advertisementId = adSelectionInfo.advertisementId();
+            Long advertisementId = cpaReservationInfo.advertisementId();
             BigDecimal reservedAmount = cpaReservationInfo.reservationAmount();
 
             int deducted = advertisementQueryPort.deduct(advertisementId, reservedAmount);
@@ -157,6 +160,7 @@ public class BillingService {
 
         billingAppender.saveBilling(
                 cpaReservationInfo.advertiserId(),
+                cpaReservationInfo.advertisementId(),
                 cpaReservationInfo.impressionId(),
                 conversionId,
                 BillingType.CPA,
