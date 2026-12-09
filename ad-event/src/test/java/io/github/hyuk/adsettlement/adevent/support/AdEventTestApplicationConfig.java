@@ -31,7 +31,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
         AdConversionService.class,
         AdConversionAppender.class,
-        AdConversionReader.class
+        AdConversionReader.class,
+
+        ImpressionEventRecorder.class
 })
 public class AdEventTestApplicationConfig {
     @Bean

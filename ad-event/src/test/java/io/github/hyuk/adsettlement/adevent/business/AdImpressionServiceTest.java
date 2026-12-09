@@ -1,6 +1,7 @@
 
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.event.ImpressionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.exception.AdSelectionNotFoundException;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionAppender;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.UUID;
 
@@ -30,6 +32,9 @@ class AdImpressionServiceTest {
     @Mock
     private AdImpressionAppender adImpressionAppender;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private AdImpressionService adImpressionService;
 
@@ -48,6 +53,9 @@ class AdImpressionServiceTest {
         );
 
         verify(adImpressionAppender, never()).appendIfAbsent(any(AdImpression.class));
+
+        // 선정되지 않은 광고는 과금 이벤트를 발행하지 않는다
+        verifyNoInteractions(eventPublisher);
     }
 
 
@@ -77,6 +85,14 @@ class AdImpressionServiceTest {
         assertEquals(savedImpression.getImpressionId(), result);
 
         verifyNoInteractions(adImpressionReader);
+
+        // 신규 노출이면 저장된 impressionId로 이벤트를 한 번 발행한다
+        org.mockito.ArgumentCaptor<ImpressionCollectedEvent> eventCaptor =
+                org.mockito.ArgumentCaptor.forClass(ImpressionCollectedEvent.class);
+
+        verify(eventPublisher, times(1)).publishEvent(eventCaptor.capture());
+
+        assertEquals(result, eventCaptor.getValue().impressionId());
     }
 
 
@@ -103,5 +119,8 @@ class AdImpressionServiceTest {
 
         verify(adImpressionAppender).appendIfAbsent(any(AdImpression.class));
         verify(adImpressionReader).findExistingImpressionId(adSelectionId);
+
+        // 이미 노출된 광고는 이벤트를 다시 발행하지 않는다 (중복 과금 방지)
+        verifyNoInteractions(eventPublisher);
     }
 }
