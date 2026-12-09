@@ -20,3 +20,5 @@ bidding:
 billing:
   reservation:
     expiration-duration: 1
+  conversion:
+    purchase-max-billing-count: 5

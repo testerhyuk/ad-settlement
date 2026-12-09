@@ -1,16 +1,17 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.advertising.business.properties.PurchaseConversionLimitProperties;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,11 +27,21 @@ import static org.mockito.Mockito.*;
 @DisplayName("광고 후보 조회 서비스 테스트")
 class AdvertisementQueryServiceTest {
 
+    private static final int PURCHASE_MAX_BILLING_COUNT = 5;
+
     @Mock
     private AdvertisementRepository advertisementRepository;
 
-    @InjectMocks
     private AdvertisementQueryService advertisementQueryService;
+
+    @BeforeEach
+    void setUp() {
+        // 설정값 record는 목으로 주입할 수 없어 직접 생성해서 넘긴다
+        advertisementQueryService = new AdvertisementQueryService(
+                advertisementRepository,
+                new PurchaseConversionLimitProperties(PURCHASE_MAX_BILLING_COUNT)
+        );
+    }
 
     @Test
     @DisplayName("광고 후보 조회 및 Business 모델 변환 성공")
@@ -38,7 +49,7 @@ class AdvertisementQueryServiceTest {
         // given
         Advertisement advertisement = createAdvertisement();
 
-        when(advertisementRepository.findCandidates(any(Instant.class)))
+        when(advertisementRepository.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
                 .thenReturn(List.of(advertisement));
 
         Instant before = Instant.now();
@@ -82,7 +93,7 @@ class AdvertisementQueryServiceTest {
         ArgumentCaptor<Instant> nowCaptor =
                 ArgumentCaptor.forClass(Instant.class);
 
-        verify(advertisementRepository).findCandidates(nowCaptor.capture());
+        verify(advertisementRepository).findCandidates(nowCaptor.capture(), eq(PURCHASE_MAX_BILLING_COUNT));
 
         assertFalse(nowCaptor.getValue().isBefore(before));
         assertFalse(nowCaptor.getValue().isAfter(after));
@@ -92,7 +103,7 @@ class AdvertisementQueryServiceTest {
     @DisplayName("광고 후보가 없으면 빈 목록을 반환")
     void findCandidatesEmpty() {
         // given
-        when(advertisementRepository.findCandidates(any(Instant.class)))
+        when(advertisementRepository.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
                 .thenReturn(List.of());
 
         // when
@@ -103,7 +114,7 @@ class AdvertisementQueryServiceTest {
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        verify(advertisementRepository).findCandidates(any(Instant.class));
+        verify(advertisementRepository).findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT));
     }
 
     private Advertisement createAdvertisement() {

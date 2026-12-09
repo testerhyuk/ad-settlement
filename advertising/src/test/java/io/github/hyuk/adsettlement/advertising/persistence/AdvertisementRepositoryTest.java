@@ -37,6 +37,9 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
     private final Instant now = Instant.parse("2026-12-04T00:00:00Z");
 
+    // PURCHASE 최대 전환 과금 횟수 (application.yml의 billing.conversion.purchase-max-billing-count)
+    private static final int PURCHASE_MAX_BILLING_COUNT = 5;
+
     @BeforeEach
     void setUp() {
         advertiser = advertiserRepository.save(
@@ -61,7 +64,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates)
@@ -86,7 +89,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates).isEmpty();
@@ -109,7 +112,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates)
@@ -134,7 +137,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates).isEmpty();
@@ -161,7 +164,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates).isEmpty();
@@ -188,7 +191,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates).isEmpty();
@@ -215,7 +218,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // when
         List<Advertisement> candidates =
-                advertisementRepository.findCandidates(now);
+                advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT);
 
         // then
         assertThat(candidates).isEmpty();

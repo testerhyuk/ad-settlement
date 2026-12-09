@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.advertising.business.properties.PurchaseConversionLimitProperties;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,10 +17,11 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class AdvertisementQueryService {
     private final AdvertisementRepository advertisementRepository;
+    private final PurchaseConversionLimitProperties purchaseConversionLimitProperties;
 
     public List<AdvertisementCandidate> findCandidates() {
         return advertisementRepository
-                .findCandidates(Instant.now())
+                .findCandidates(Instant.now(), purchaseConversionLimitProperties.purchaseMaxBillingCount())
                 .stream()
                 .map(AdvertisementCandidate::from)
                 .toList();
