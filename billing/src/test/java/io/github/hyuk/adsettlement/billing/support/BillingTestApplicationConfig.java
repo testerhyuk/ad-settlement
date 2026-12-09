@@ -4,9 +4,11 @@ import io.github.hyuk.adsettlement.billing.business.BillingService;
 import io.github.hyuk.adsettlement.billing.business.port.AdImpressionQueryPort;
 import io.github.hyuk.adsettlement.billing.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.billing.business.port.AdvertisementQueryPort;
-import io.github.hyuk.adsettlement.billing.business.properties.ReservationProperties;
+import io.github.hyuk.adsettlement.billing.business.properties.BillingProperties;
 import io.github.hyuk.adsettlement.billing.implement.BillingAppender;
+import io.github.hyuk.adsettlement.billing.implement.BillingReader;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationAppender;
+import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
 import io.github.hyuk.adsettlement.billing.persistence.Billing;
 import io.github.hyuk.adsettlement.billing.persistence.BillingRepository;
 import org.mockito.Mockito;
@@ -22,11 +24,13 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableAutoConfiguration
 @EntityScan(basePackageClasses = Billing.class)
 @EnableJpaRepositories(basePackageClasses = BillingRepository.class)
-@EnableConfigurationProperties(ReservationProperties.class)
+@EnableConfigurationProperties(BillingProperties.class)
 @Import({
         BillingService.class,
         BillingAppender.class,
-        CpaReservationAppender.class
+        BillingReader.class,
+        CpaReservationAppender.class,
+        CpaReservationReader.class
 })
 public class BillingTestApplicationConfig {
 

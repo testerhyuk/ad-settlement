@@ -51,6 +51,7 @@ public abstract class BillingIntegrationTestSupport
                 TRUNCATE TABLE
                     cpa_reservation,
                     billing,
+                    ad_conversion,
                     ad_impression,
                     ad_selection,
                     advertiser
@@ -65,6 +66,25 @@ public abstract class BillingIntegrationTestSupport
     }
 
     protected TestFixture createFixture(int impressionCount) {
+        return createFixture(impressionCount, "SIGN_UP");
+    }
+
+    /**
+     * 전환 과금 테스트용 전환 데이터 생성
+     * - billing.conversion_id가 ad_conversion을 참조하므로 실제 행을 만들어 둔다
+     */
+    protected UUID createConversion() {
+        UUID conversionId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                "INSERT INTO ad_conversion (conversion_id) VALUES (?)",
+                conversionId
+        );
+
+        return conversionId;
+    }
+
+    protected TestFixture createFixture(int impressionCount, String advertisementType) {
 
         Long advertiserId = jdbcTemplate.queryForObject(
                 """
@@ -128,7 +148,7 @@ public abstract class BillingIntegrationTestSupport
                     .thenReturn(new AdSelectionInfo(
                             adSelectionId,
                             advertisementId,
-                            "SIGN_UP",
+                            advertisementType,
                             impressionPrice,
                             conversionPrice
                     ));

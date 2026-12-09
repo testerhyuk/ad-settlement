@@ -1,10 +1,12 @@
 
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.event.ConversionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
 import io.github.hyuk.adsettlement.adevent.presentation.dto.AdConversionRequest;
 import io.github.hyuk.adsettlement.adevent.support.AdEventTestApplicationConfig;
+import io.github.hyuk.adsettlement.adevent.support.ConversionEventRecorder;
 import io.github.hyuk.adsettlement.adevent.support.PostgresTestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +55,9 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private ConversionEventRecorder conversionEventRecorder;
+
     @BeforeEach
     void setUp() {
         // 광고 선정부터 전환까지 연결된 데이터 초기화
@@ -62,6 +67,7 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
 
         reset(adSelectionQueryPort);
         reset(advertisementQueryPort);
+        conversionEventRecorder.clear();
     }
 
     @Test
@@ -213,6 +219,13 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
                 );
 
                 assertEquals(1, count);
+
+                // 전환 이벤트도 1번만 발행됐는지 검증 (전환 과금이 1번만 실행됨)
+                List<ConversionCollectedEvent> events = conversionEventRecorder.getEvents();
+
+                assertEquals(1, events.size());
+                assertEquals(impressionId, events.get(0).impressionId());
+                assertEquals(conversionIds.iterator().next(), events.get(0).conversionId());
 
             } finally {
                 // 대기 중인 스레드에 시작 신호 전달

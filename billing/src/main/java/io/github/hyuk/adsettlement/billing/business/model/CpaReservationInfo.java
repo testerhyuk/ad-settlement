@@ -16,4 +16,25 @@ public record CpaReservationInfo(
         Instant expiresAt,
         Instant updatedAt
 ) {
+    public static CpaReservationInfo from(
+            UUID reservationId,
+            Long advertiserId,
+            UUID impressionId,
+            BigDecimal reservationAmount,
+            ReservationStatus status,
+            Instant createdAt,
+            Instant expiresAt,
+            Instant updatedAt
+    ) {
+        return new CpaReservationInfo(
+                reservationId,
+                advertiserId,
+                impressionId,
+                reservationAmount,
+                status,
+                createdAt,
+                expiresAt,
+                updatedAt
+        );
+    }
 }

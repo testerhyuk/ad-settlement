@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.event.ConversionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
 import io.github.hyuk.adsettlement.adevent.exception.ConversionPeriodExpiredException;
@@ -13,6 +14,7 @@ import io.github.hyuk.adsettlement.adevent.persistence.AdClick;
 import io.github.hyuk.adsettlement.adevent.persistence.AdConversion;
 import io.github.hyuk.adsettlement.adevent.presentation.dto.AdConversionRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,7 @@ public class AdConversionService {
     private final AdvertisementQueryPort advertisementQueryPort;
     private final AdConversionAppender adConversionAppender;
     private final AdConversionReader adConversionReader;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public UUID saveConversion(AdConversionRequest request) {
@@ -86,6 +89,12 @@ public class AdConversionService {
 
             return existingAdConversion.getConversionId();
         }
+
+        // 전환 과금 이벤트 발행
+        eventPublisher.publishEvent(new ConversionCollectedEvent(
+                adClick.getImpressionId(),
+                adConversion.getConversionId()
+        ));
 
         return adConversion.getConversionId();
     }
