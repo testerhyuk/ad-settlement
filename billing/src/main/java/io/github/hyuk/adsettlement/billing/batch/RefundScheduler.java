@@ -9,6 +9,7 @@ import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
@@ -29,11 +30,11 @@ public class RefundScheduler {
 
     @Scheduled(fixedDelayString = "${billing.refund.fixed-delay}")
     public void runRefundJob() {
-        // Batch 6.0.6 기본 파라미터 변환기가 Instant를 지원하지 않아 OffsetDateTime(UTC)으로 넣는다
-        OffsetDateTime requestTime = OffsetDateTime.now(ZoneOffset.UTC);
+        // Batch 6.0.6 기본 파라미터 변환기가 Instant를 지원하지 않아 LocalDateTime(UTC)으로 넣는다
+        LocalDateTime requestTime = LocalDateTime.now(ZoneOffset.UTC);
 
         JobParameters jobParameters = new JobParametersBuilder()
-                .addJobParameter("requestTime", requestTime, OffsetDateTime.class)
+                .addJobParameter("requestTime", requestTime, LocalDateTime.class)
                 .toJobParameters();
 
         try {

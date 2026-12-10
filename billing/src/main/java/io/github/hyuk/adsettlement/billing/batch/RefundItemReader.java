@@ -9,7 +9,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -39,10 +41,10 @@ public class RefundItemReader implements ItemReader<ExpiredReservation> {
     public RefundItemReader(
             CpaReservationReader cpaReservationReader,
             BillingProperties billingProperties,
-            @Value("#{jobParameters['requestTime']}") OffsetDateTime requestTime
+            @Value("#{jobParameters['requestTime']}") LocalDateTime requestTime
     ) {
         this.cpaReservationReader = cpaReservationReader;
-        this.requestTime = requestTime.toInstant();
+        this.requestTime = requestTime.toInstant(ZoneOffset.UTC);
         this.fetchSize = billingProperties.refund().chunkSize();
     }
 
