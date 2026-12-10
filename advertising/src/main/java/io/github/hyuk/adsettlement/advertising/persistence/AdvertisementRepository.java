@@ -65,4 +65,17 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
             @Param("advertisementId") Long advertisementId,
             @Param("deductionAmount") BigDecimal deductionAmount
     );
+
+    // CPA 선차감 예약 환불 시 예산 복구
+    // - 읽고 더해서 저장하지 않고, DB에서 원자적으로 더해 동시 차감과 섞여도 금액이 틀어지지 않는다
+    @Modifying
+    @Query(value = """
+    UPDATE advertisement
+    SET budget_amount = budget_amount + :restoreAmount
+    WHERE advertisement_id = :advertisementId
+    """, nativeQuery = true)
+    int restoreBudget(
+            @Param("advertisementId") Long advertisementId,
+            @Param("restoreAmount") BigDecimal restoreAmount
+    );
 }

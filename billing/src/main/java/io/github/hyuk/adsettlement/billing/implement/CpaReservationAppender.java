@@ -44,4 +44,14 @@ public class CpaReservationAppender {
                 Instant.now()
         ) == 1;
     }
+
+    // 환불 배치용 조건부 환불 (RESERVED -> REFUNDED)
+    // - true: 이번 호출이 환불했다 → 예산을 복구해야 한다
+    // - false: 그 사이 CONFIRMED가 됐거나 이미 환불됐다 → 건너뛴다
+    public boolean refundIfReserved(UUID reservationId) {
+        return cpaReservationRepository.refundIfReserved(
+                reservationId,
+                Instant.now()
+        ) == 1;
+    }
 }

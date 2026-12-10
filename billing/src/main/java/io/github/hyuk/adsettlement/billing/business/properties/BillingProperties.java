@@ -2,10 +2,13 @@ package io.github.hyuk.adsettlement.billing.business.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
+
 @ConfigurationProperties(prefix = "billing")
 public record BillingProperties(
         Reservation reservation,
-        Conversion conversion
+        Conversion conversion,
+        Refund refund
 ) {
     /**
      * CPA 선차감 예약 설정
@@ -22,6 +25,17 @@ public record BillingProperties(
      */
     public record Conversion(
             Integer purchaseMaxBillingCount
+    ) {
+    }
+
+    /**
+     * CPA 예약 환불 배치 설정
+     * - fixedDelay: 이전 실행이 끝난 뒤 다음 실행까지의 간격
+     * - chunkSize: 한 번에 조회하고 한 트랜잭션으로 처리하는 예약 수
+     */
+    public record Refund(
+            Duration fixedDelay,
+            Integer chunkSize
     ) {
     }
 }

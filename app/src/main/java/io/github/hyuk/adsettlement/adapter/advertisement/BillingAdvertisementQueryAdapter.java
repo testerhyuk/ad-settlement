@@ -21,4 +21,9 @@ public class BillingAdvertisementQueryAdapter implements AdvertisementQueryPort 
     public int deduct(Long advertisementId, BigDecimal deductionAmount) {
         return advertisementQueryService.deduct(advertisementId, deductionAmount);
     }
+
+    @Override
+    public void restore(Long advertisementId, BigDecimal restoreAmount) {
+        advertisementQueryService.restore(advertisementId, restoreAmount);
+    }
 }
