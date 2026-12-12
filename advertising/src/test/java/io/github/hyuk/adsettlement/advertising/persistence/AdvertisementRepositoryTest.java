@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.test.context.ContextConfiguration;
 
 import java.math.BigDecimal;
@@ -32,6 +33,9 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
     @Autowired
     private AdvertiserRepository advertiserRepository;
+
+    @Autowired
+    private TestEntityManager entityManager;
 
     private Advertiser advertiser;
 
@@ -222,6 +226,105 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
 
         // then
         assertThat(candidates).isEmpty();
+    }
+
+    // ===== 예산 복구 / 차감 =====
+
+    @Test
+    @DisplayName("예산 복구 시 복구 금액만큼 예산이 늘어난다")
+    void restoreBudget() {
+        // given
+        Long advertisementId = saveWithBudget("복구 광고", "1000.500");
+
+        // when
+        int updatedCount = advertisementRepository.restoreBudget(advertisementId, new BigDecimal("250.125"));
+
+        // then
+        assertThat(updatedCount).isEqualTo(1);
+        assertThat(findBudget(advertisementId)).isEqualByComparingTo("1250.625");
+    }
+
+    @Test
+    @DisplayName("마이너스 예산도 복구 금액만큼 늘어난다")
+    void restoreBudget_negativeBudget() {
+        // given
+        Long advertisementId = saveWithBudget("마이너스 광고", "-100.000");
+
+        // when
+        advertisementRepository.restoreBudget(advertisementId, new BigDecimal("250"));
+
+        // then
+        assertThat(findBudget(advertisementId)).isEqualByComparingTo("150");
+    }
+
+    @Test
+    @DisplayName("예산 복구 시 다른 광고의 예산은 바뀌지 않는다")
+    void restoreBudget_onlyTargetAdvertisement() {
+        // given
+        Long targetId = saveWithBudget("대상 광고", "1000");
+        Long otherId = saveWithBudget("다른 광고", "1000");
+
+        // when
+        advertisementRepository.restoreBudget(targetId, new BigDecimal("250"));
+
+        // then
+        assertThat(findBudget(targetId)).isEqualByComparingTo("1250");
+        assertThat(findBudget(otherId)).isEqualByComparingTo("1000");
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 광고의 예산을 복구하면 0을 반환한다")
+    void restoreBudget_notFound() {
+        // when
+        int updatedCount = advertisementRepository.restoreBudget(-1L, new BigDecimal("250"));
+
+        // then
+        assertThat(updatedCount).isZero();
+    }
+
+    @Test
+    @DisplayName("예산보다 큰 금액을 차감하면 예산이 마이너스가 된다")
+    void deductBudget_allowsNegativeBudget() {
+        // given
+        Long advertisementId = saveWithBudget("차감 광고", "100");
+
+        // when
+        int updatedCount = advertisementRepository.deductBudget(advertisementId, new BigDecimal("250"));
+
+        // then
+        assertThat(updatedCount).isEqualTo(1);
+        assertThat(findBudget(advertisementId)).isEqualByComparingTo("-150");
+    }
+
+    @Test
+    @DisplayName("노출 과금 후 CPA 선차감분을 복구하면 CPM 금액만 차감된 상태가 된다")
+    void deductAndRestoreBudget() {
+        // given
+        Long advertisementId = saveWithBudget("선차감 광고", "1000");
+
+        // when
+        // CPM 1.501원 + CPA 선차감 250원을 차감한 뒤, CPA 선차감분만 복구한다
+        advertisementRepository.deductBudget(advertisementId, new BigDecimal("251.501"));
+        advertisementRepository.restoreBudget(advertisementId, new BigDecimal("250.000"));
+
+        // then
+        assertThat(findBudget(advertisementId)).isEqualByComparingTo("998.499");
+    }
+
+    private Long saveWithBudget(String name, String budget) {
+        return advertisementRepository.save(
+                createAdvertisement(name, budget, "1000", AdvertisementType.SIGN_UP)
+        ).getAdvertisementId();
+    }
+
+    // UPDATE 쿼리는 영속성 컨텍스트에 반영되지 않으므로, 비우고 DB에서 다시 읽는다
+    private BigDecimal findBudget(Long advertisementId) {
+        entityManager.flush();
+        entityManager.clear();
+
+        return advertisementRepository.findById(advertisementId)
+                .orElseThrow()
+                .getBudgetAmount();
     }
 
     private Advertisement createAdvertisement(

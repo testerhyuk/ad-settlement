@@ -43,6 +43,8 @@ dependencies {
     // Spring Batch (CPA 예약 환불 배치)
     // - batch-jdbc: 실행 기록(메타데이터)을 DB에 저장하는 JobRepository 사용
     implementation 'org.springframework.boot:spring-boot-starter-batch-jdbc'
+    // - batch-jdbc-test: 배치 테스트 지원 (JobOperatorTestUtils 등 spring-batch-test 포함)
+    testImplementation 'org.springframework.boot:spring-boot-starter-batch-jdbc-test'
 
     // Testcontainers
     testImplementation 'org.testcontainers:junit-jupiter'

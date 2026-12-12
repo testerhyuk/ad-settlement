@@ -7,11 +7,15 @@ import io.github.hyuk.adsettlement.billing.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.billing.business.port.AdvertisementQueryPort;
 import io.github.hyuk.adsettlement.billing.persistence.BillingRepository;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservationRepository;
+import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -84,24 +88,54 @@ public abstract class BillingIntegrationTestSupport
         return conversionId;
     }
 
+    /**
+     * 환불 배치 테스트용 CPA 예약 생성
+     * - BillingService를 거치지 않고 원하는 상태/만료 시각의 예약을 바로 만든다
+     * - cpa_reservation이 advertiser, ad_impression을 참조하므로 필요한 행을 함께 만든다
+     *
+     * @return 생성한 예약의 reservationId
+     */
+    protected UUID createReservation(
+            Long advertisementId,
+            BigDecimal reservationAmount,
+            ReservationStatus status,
+            Instant expiresAt
+    ) {
+        Long advertiserId = createAdvertiser();
+        UUID impressionId = createImpression().impressionId();
+        UUID reservationId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO cpa_reservation (
+                    reservation_id,
+                    advertiser_id,
+                    advertisement_id,
+                    advertisement_type,
+                    impression_id,
+                    reservation_amount,
+                    status,
+                    created_at,
+                    expires_at
+                )
+                VALUES (?, ?, ?, 'SIGN_UP', ?, ?, ?, ?, ?)
+                """,
+                reservationId,
+                advertiserId,
+                advertisementId,
+                impressionId,
+                reservationAmount,
+                status.name(),
+                Timestamp.from(expiresAt.minus(Duration.ofHours(1))),
+                Timestamp.from(expiresAt)
+        );
+
+        return reservationId;
+    }
+
     protected TestFixture createFixture(int impressionCount, String advertisementType) {
 
-        Long advertiserId = jdbcTemplate.queryForObject(
-                """
-                INSERT INTO advertiser (
-                    advertiser_name,
-                    business_registration_number,
-                    created_at
-                )
-                VALUES (?, ?, NOW())
-                RETURNING advertiser_id
-                """,
-                Long.class,
-                "테스트 광고주",
-                UUID.randomUUID().toString()
-                        .replace("-", "")
-                        .substring(0, 10)
-        );
+        Long advertiserId = createAdvertiser();
 
         Long advertisementId = 100L;
 
@@ -120,26 +154,9 @@ public abstract class BillingIntegrationTestSupport
 
         for (int i = 0; i < impressionCount; i++) {
 
-            UUID adSelectionId = UUID.randomUUID();
-            UUID impressionId = UUID.randomUUID();
-
-            jdbcTemplate.update(
-                    "INSERT INTO ad_selection (ad_selection_id) VALUES (?)",
-                    adSelectionId
-            );
-
-            jdbcTemplate.update(
-                    """
-                    INSERT INTO ad_impression (
-                        impression_id,
-                        ad_selection_id,
-                        received_at
-                    )
-                    VALUES (?, ?, NOW())
-                    """,
-                    impressionId,
-                    adSelectionId
-            );
+            ImpressionFixture impression = createImpression();
+            UUID adSelectionId = impression.adSelectionId();
+            UUID impressionId = impression.impressionId();
 
             when(adImpressionQueryPort.getAdSelectionIdByImpressionId(impressionId))
                     .thenReturn(adSelectionId);
@@ -153,9 +170,7 @@ public abstract class BillingIntegrationTestSupport
                             conversionPrice
                     ));
 
-            impressions.add(
-                    new ImpressionFixture(impressionId, adSelectionId)
-            );
+            impressions.add(impression);
         }
 
         return new TestFixture(
@@ -163,6 +178,50 @@ public abstract class BillingIntegrationTestSupport
                 advertisementId,
                 impressions
         );
+    }
+
+    private Long createAdvertiser() {
+        return jdbcTemplate.queryForObject(
+                """
+                INSERT INTO advertiser (
+                    advertiser_name,
+                    business_registration_number,
+                    created_at
+                )
+                VALUES (?, ?, NOW())
+                RETURNING advertiser_id
+                """,
+                Long.class,
+                "테스트 광고주",
+                UUID.randomUUID().toString()
+                        .replace("-", "")
+                        .substring(0, 10)
+        );
+    }
+
+    private ImpressionFixture createImpression() {
+        UUID adSelectionId = UUID.randomUUID();
+        UUID impressionId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                "INSERT INTO ad_selection (ad_selection_id) VALUES (?)",
+                adSelectionId
+        );
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO ad_impression (
+                    impression_id,
+                    ad_selection_id,
+                    received_at
+                )
+                VALUES (?, ?, NOW())
+                """,
+                impressionId,
+                adSelectionId
+        );
+
+        return new ImpressionFixture(impressionId, adSelectionId);
     }
 
     protected record TestFixture(
