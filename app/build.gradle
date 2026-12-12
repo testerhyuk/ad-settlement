@@ -16,6 +16,7 @@ dependencies {
     implementation project(':publisher')
     implementation project(':bidding')
     implementation project(':ad-event')
+    implementation project(':billing')
 
     // REST API 및 내장 웹 서버
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
@@ -34,6 +35,8 @@ dependencies {
     // Lombok
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
+
+    implementation 'org.springframework:spring-tx'
 }
 
 tasks.named('test') {

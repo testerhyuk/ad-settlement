@@ -11,8 +11,23 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  batch:
+    job:
+      # 앱 시작 시 Job 자동 실행을 끈다. 환불 Job은 스케줄러가 requestTime을 넣어 실행한다
+      enabled: false
 
 bidding:
   ranking:
     expected-conversions-per-thousand-impressions: 0.6
     purchase-expected-conversions-per-thousand-impressions: 0.5
+
+billing:
+  reservation:
+    expiration-duration: 1
+  conversion:
+    purchase-max-billing-count: 5
+  refund:
+    # 환불 배치 실행 간격 (이전 실행이 끝난 시각 기준, ISO-8601 형식: PT10M = 10분)
+    fixed-delay: PT10M
+    # 한 번에 읽고 한 트랜잭션으로 처리하는 예약 수
+    chunk-size: 100

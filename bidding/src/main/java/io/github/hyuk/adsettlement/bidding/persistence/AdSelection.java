@@ -28,13 +28,13 @@ public class AdSelection {
     private Long placementId;
     @Column(name = "advertisement_type", nullable = false, length = 10)
     private String advertisementType;
-    @Column(name = "impression_price", nullable = false, precision = 19, scale = 2)
+    @Column(name = "impression_price", nullable = false, precision = 19)
     private BigDecimal impressionPrice;
-    @Column(name = "conversion_price", nullable = false, precision = 19, scale = 2)
+    @Column(name = "conversion_price", nullable = false, precision = 19)
     private BigDecimal conversionPrice;
     @Column(name = "expected_conversions_per_thousand_impressions", nullable = false, precision = 19, scale = 8)
     private BigDecimal expectedConversionsPerThousandImpressions;
-    @Column(name = "expected_ecpm", nullable = false, precision = 19, scale = 2)
+    @Column(name = "expected_ecpm", nullable = false, precision = 19, scale = 8)
     private BigDecimal expectedEcpm;
     @Column(name = "selected_at", nullable = false)
     private Instant selectedAt;

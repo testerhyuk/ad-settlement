@@ -2,10 +2,12 @@ package io.github.hyuk.adsettlement.advertising.persistence;
 
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -27,7 +29,8 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
 
         3. 최소 잔여 예산 확인
         - 광고 타입별 최대 과금 가능 금액을 고려해 최소 잔여 예산을 충족해야 한다.
-        - PURCHASE: (노출단가 / 1000) + (전환단가 × 5) -> 데이터가 없어서 임의로 5개 제한으로 설정함
+        - PURCHASE: (노출단가 / 1000) + (전환단가 × 최대 전환 과금 횟수)
+          -> 최대 전환 과금 횟수는 billing.conversion.purchase-max-billing-count 설정값 (현재 5, 데이터가 없어서 임의로 설정함)
         - SIGN_UP, LEAD: (노출단가 / 1000) + 전환단가
 
         4. 최종 후보 목록 반환
@@ -43,11 +46,36 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
           CASE
               WHEN a.advertisementType =
                   io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType.PURCHASE
-                  THEN (a.impressionPrice / 1000) + (a.conversionPrice * 5)
+                  THEN (a.impressionPrice / 1000) + (a.conversionPrice * :purchaseMaxBillingCount)
               ELSE (a.impressionPrice / 1000) + a.conversionPrice
           END
     """)
     List<Advertisement> findCandidates(
-            @Param("now") Instant now
+            @Param("now") Instant now,
+            @Param("purchaseMaxBillingCount") int purchaseMaxBillingCount
+    );
+
+    @Modifying
+    @Query(value = """
+    UPDATE advertisement
+    SET budget_amount = budget_amount - :deductionAmount
+    WHERE advertisement_id = :advertisementId
+    """, nativeQuery = true)
+    int deductBudget(
+            @Param("advertisementId") Long advertisementId,
+            @Param("deductionAmount") BigDecimal deductionAmount
+    );
+
+    // CPA 선차감 예약 환불 시 예산 복구
+    // - 읽고 더해서 저장하지 않고, DB에서 원자적으로 더해 동시 차감과 섞여도 금액이 틀어지지 않는다
+    @Modifying
+    @Query(value = """
+    UPDATE advertisement
+    SET budget_amount = budget_amount + :restoreAmount
+    WHERE advertisement_id = :advertisementId
+    """, nativeQuery = true)
+    int restoreBudget(
+            @Param("advertisementId") Long advertisementId,
+            @Param("restoreAmount") BigDecimal restoreAmount
     );
 }

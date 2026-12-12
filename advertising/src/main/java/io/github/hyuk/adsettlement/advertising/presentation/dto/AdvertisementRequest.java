@@ -22,10 +22,12 @@ public record AdvertisementRequest(
 
         @NotNull
         @Positive
+        @Digits(integer = 19, fraction = 0)
         BigDecimal impressionPrice,
 
         @NotNull
         @Positive
+        @Digits(integer = 19, fraction = 0)
         BigDecimal conversionPrice,
 
         @NotNull

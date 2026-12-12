@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.event.ConversionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
 import io.github.hyuk.adsettlement.adevent.exception.ClickIdNotFoundException;
@@ -19,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -47,6 +49,9 @@ class AdConversionServiceTest {
 
     @Mock
     private AdConversionReader adConversionReader;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private AdConversionService adConversionService;
@@ -109,6 +114,15 @@ class AdConversionServiceTest {
         assertNotNull(savedAdConversion.getReceivedAt());
 
         verifyNoInteractions(adConversionReader);
+
+        // 신규 전환이면 클릭의 impressionId와 저장된 conversionId로 이벤트를 한 번 발행한다
+        ArgumentCaptor<ConversionCollectedEvent> eventCaptor =
+                ArgumentCaptor.forClass(ConversionCollectedEvent.class);
+
+        verify(eventPublisher, times(1)).publishEvent(eventCaptor.capture());
+
+        assertEquals(adClick.getImpressionId(), eventCaptor.getValue().impressionId());
+        assertEquals(conversionId, eventCaptor.getValue().conversionId());
     }
 
     @Test
@@ -137,7 +151,8 @@ class AdConversionServiceTest {
                 adSelectionQueryPort,
                 advertisementQueryPort,
                 adConversionAppender,
-                adConversionReader
+                adConversionReader,
+                eventPublisher
         );
     }
 
@@ -183,7 +198,8 @@ class AdConversionServiceTest {
 
         verifyNoMoreInteractions(
                 adConversionAppender,
-                adConversionReader
+                adConversionReader,
+                eventPublisher
         );
     }
 
@@ -229,7 +245,8 @@ class AdConversionServiceTest {
 
         verifyNoInteractions(
                 adConversionAppender,
-                adConversionReader
+                adConversionReader,
+                eventPublisher
         );
     }
 
@@ -290,6 +307,15 @@ class AdConversionServiceTest {
         assertNotNull(savedAdConversion.getReceivedAt());
 
         verifyNoInteractions(adConversionReader);
+
+        // 신규 전환이면 클릭의 impressionId와 저장된 conversionId로 이벤트를 한 번 발행한다
+        ArgumentCaptor<ConversionCollectedEvent> eventCaptor =
+                ArgumentCaptor.forClass(ConversionCollectedEvent.class);
+
+        verify(eventPublisher, times(1)).publishEvent(eventCaptor.capture());
+
+        assertEquals(adClick.getImpressionId(), eventCaptor.getValue().impressionId());
+        assertEquals(conversionId, eventCaptor.getValue().conversionId());
     }
 
     @Test
@@ -356,6 +382,9 @@ class AdConversionServiceTest {
                         advertiserId,
                         externalConversionId
                 );
+
+        // 중복 전환은 이벤트를 다시 발행하지 않는다 (중복 과금 방지)
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -413,5 +442,7 @@ class AdConversionServiceTest {
                 ExternalConversionIdConflictException.class,
                 () -> adConversionService.saveConversion(request)
         );
+
+        verifyNoInteractions(eventPublisher);
     }
 }

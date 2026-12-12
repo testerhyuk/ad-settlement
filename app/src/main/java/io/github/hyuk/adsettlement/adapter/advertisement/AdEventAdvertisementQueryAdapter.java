@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class AdvertisementQueryAdapter implements AdvertisementQueryPort {
+public class AdEventAdvertisementQueryAdapter implements AdvertisementQueryPort {
     private final AdvertisementQueryService advertisementQueryService;
 
     @Override

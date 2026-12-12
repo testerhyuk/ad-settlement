@@ -9,7 +9,7 @@ import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
-public class AdSelectionQueryAdapter implements AdSelectionQueryPort {
+public class AdEventAdSelectionQueryAdapter implements AdSelectionQueryPort {
     private final AdSelectionQueryService adSelectionQueryService;
 
     @Override

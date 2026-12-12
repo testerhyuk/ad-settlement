@@ -1,8 +1,10 @@
 
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.event.ImpressionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.support.AdEventTestApplicationConfig;
+import io.github.hyuk.adsettlement.adevent.support.ImpressionEventRecorder;
 import io.github.hyuk.adsettlement.adevent.support.PostgresTestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,9 @@ import static org.mockito.Mockito.when;
 class AdImpressionConcurrencyTest extends PostgresTestContainerConfig {
 
     @Autowired
+    private ImpressionEventRecorder impressionEventRecorder;
+
+    @Autowired
     private AdImpressionService adImpressionService;
 
     @Autowired
@@ -52,6 +57,7 @@ class AdImpressionConcurrencyTest extends PostgresTestContainerConfig {
         );
 
         reset(adSelectionQueryPort);
+        impressionEventRecorder.clear();
     }
 
     @Test
@@ -124,6 +130,12 @@ class AdImpressionConcurrencyTest extends PostgresTestContainerConfig {
                 );
 
                 assertEquals(1, count);
+
+                // 노출 이벤트도 1번만 발행됐는지 검증 (과금이 1번만 실행됨)
+                List<ImpressionCollectedEvent> events = impressionEventRecorder.getEvents();
+
+                assertEquals(1, events.size());
+                assertEquals(impressionIds.iterator().next(), events.get(0).impressionId());
 
             } finally {
                 // 예외 발생 시에도 대기 중인 스레드에 시작 신호 전달
