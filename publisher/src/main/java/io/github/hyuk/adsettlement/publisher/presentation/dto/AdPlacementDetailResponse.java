@@ -1,6 +1,6 @@
 package io.github.hyuk.adsettlement.publisher.presentation.dto;
 
-import io.github.hyuk.adsettlement.publisher.persistence.AdPlacement;
+import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementDetailResponseModel;
 
 import java.time.Instant;
 
@@ -11,17 +11,23 @@ public record AdPlacementDetailResponse(
         String siteUrl,
         String placementName,
         String status,
-        Instant createdAt
+        String format,
+        String size,
+        Instant createdAt,
+        Instant updatedAt
 ) {
-    public static AdPlacementDetailResponse from(AdPlacement adPlacement) {
+    public static AdPlacementDetailResponse from(AdPlacementDetailResponseModel adPlacementDetailResponseModel) {
         return new AdPlacementDetailResponse(
-                adPlacement.getPublisher().getPublisherId(),
-                adPlacement.getPlacementId(),
-                adPlacement.getPublisher().getPublisherName(),
-                adPlacement.getPublisher().getSiteUrl(),
-                adPlacement.getPlacementName(),
-                adPlacement.getStatus().toString(),
-                adPlacement.getCreatedAt()
+                adPlacementDetailResponseModel.publisherId(),
+                adPlacementDetailResponseModel.placementId(),
+                adPlacementDetailResponseModel.publisherName(),
+                adPlacementDetailResponseModel.siteUrl(),
+                adPlacementDetailResponseModel.placementName(),
+                adPlacementDetailResponseModel.status(),
+                adPlacementDetailResponseModel.format(),
+                adPlacementDetailResponseModel.size(),
+                adPlacementDetailResponseModel.createdAt(),
+                adPlacementDetailResponseModel.updatedAt()
         );
     }
 }

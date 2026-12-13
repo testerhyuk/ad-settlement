@@ -1,13 +1,10 @@
 package io.github.hyuk.adsettlement.publisher.business;
 
-import io.github.hyuk.adsettlement.publisher.implement.AdPlacementAppender;
-import io.github.hyuk.adsettlement.publisher.implement.AdPlacementReader;
-import io.github.hyuk.adsettlement.publisher.implement.PublisherReader;
-import io.github.hyuk.adsettlement.publisher.persistence.AdPlacement;
-import io.github.hyuk.adsettlement.publisher.persistence.Publisher;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.AdPlacementDetailResponse;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.AdPlacementRequest;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.AdPlacementResponse;
+import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementDetailResponseModel;
+import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementInfo;
+import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementResponseModel;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
+import io.github.hyuk.adsettlement.publisher.implement.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,27 +15,34 @@ public class AdPlacementService {
     private final AdPlacementReader adPlacementReader;
     private final AdPlacementAppender adPlacementAppender;
     private final PublisherReader publisherReader;
+    private final AdPlacementValidator adPlacementValidator;
+    private final AdPlacementUpdater adPlacementUpdater;
 
     @Transactional
-    public AdPlacementResponse register(AdPlacementRequest request, Long publisherId) {
-        Publisher publisher = publisherReader.getById(publisherId);
+    public AdPlacementResponseModel register(String placementName, Long publisherId, String size) {
+        adPlacementValidator.validateSize(size);
 
-        adPlacementReader.validateNotExists(publisher.getPublisherId(), request.placementName());
+        PublisherInfo publisherInfo = publisherReader.getById(publisherId);
 
-        AdPlacement adPlacement = AdPlacement.create(
-                publisher,
-                request.placementName()
-        );
+        adPlacementReader.validateNotExists(publisherInfo.publisherId(), placementName);
 
-        AdPlacement savedAdPlacement = adPlacementAppender.append(adPlacement);
+        AdPlacementInfo savedAdPlacementInfo = adPlacementAppender.append(publisherInfo, placementName, size);
 
-        return AdPlacementResponse.from(savedAdPlacement);
+        return AdPlacementResponseModel.from(savedAdPlacementInfo);
     }
 
     @Transactional(readOnly = true)
-    public AdPlacementDetailResponse getAdPlacement(Long adPlacementId) {
-        AdPlacement adPlacement = adPlacementReader.getAdPlacement(adPlacementId);
+    public AdPlacementDetailResponseModel getAdPlacement(Long adPlacementId) {
+        AdPlacementInfo adPlacementInfo = adPlacementReader.getAdPlacement(adPlacementId);
+        PublisherInfo publisherInfo = publisherReader.getById(adPlacementInfo.publisherId());
 
-        return AdPlacementDetailResponse.from(adPlacement);
+        return AdPlacementDetailResponseModel.from(adPlacementInfo, publisherInfo);
+    }
+
+    @Transactional
+    public AdPlacementResponseModel updateStatus(Long adPlacementId, String status) {
+        AdPlacementInfo updated = adPlacementUpdater.updateStatus(adPlacementId, status);
+
+        return AdPlacementResponseModel.from(updated);
     }
 }

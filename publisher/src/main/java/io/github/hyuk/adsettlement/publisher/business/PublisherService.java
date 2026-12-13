@@ -1,18 +1,16 @@
 package io.github.hyuk.adsettlement.publisher.business;
 
-import io.github.hyuk.adsettlement.publisher.implement.AdPlacementReader;
-import io.github.hyuk.adsettlement.publisher.implement.PublisherAppender;
-import io.github.hyuk.adsettlement.publisher.implement.PublisherReader;
-import io.github.hyuk.adsettlement.publisher.persistence.AdPlacement;
-import io.github.hyuk.adsettlement.publisher.persistence.Publisher;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.PublisherDetailResponse;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.PublisherRequest;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.PublisherResponse;
+import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementInfo;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherDetailResponseModel;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherResponseModel;
+import io.github.hyuk.adsettlement.publisher.implement.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.SortedSet;
 
 @Service
 @RequiredArgsConstructor
@@ -20,36 +18,76 @@ public class PublisherService {
     private final PublisherReader publisherReader;
     private final PublisherAppender publisherAppender;
     private final AdPlacementReader adPlacementReader;
+    private final PublisherUpdater publisherUpdater;
+    private final DomainNormalizer domainNormalizer;
+    private final PublisherValidator publisherValidator;
 
     @Transactional
-    public PublisherResponse register(PublisherRequest request) {
-        publisherReader.validateNotExists(request.siteUrl());
+    public PublisherResponseModel register(
+            String publisherName,
+            String siteUrl,
+            SortedSet<String> blockedCategories,
+            SortedSet<String> blockedDomains
+    ) {
+        publisherValidator.validateBlockedCategories(blockedCategories);
 
-        Publisher publisher = Publisher.create(
-                request.publisherName(),
-                request.siteUrl()
+        SortedSet<String> normalizedBlockedDomains = domainNormalizer.normalizeBlockedDomains(blockedDomains);
+
+        publisherValidator.validateBlockedDomains(normalizedBlockedDomains);
+
+        publisherReader.validateNotExists(siteUrl);
+
+
+        PublisherInfo publisherInfo = publisherAppender.append(
+                publisherName,
+                siteUrl,
+                blockedCategories,
+                normalizedBlockedDomains
         );
 
-        Publisher savedPublisher = publisherAppender.append(publisher);
-
-        return PublisherResponse.from(savedPublisher);
+        return PublisherResponseModel.from(publisherInfo);
     }
 
     // 퍼블리셔 조회
     @Transactional(readOnly = true)
-    public PublisherResponse getPublisher(Long publisherId) {
-        Publisher publisher = publisherReader.getById(publisherId);
+    public PublisherResponseModel getPublisher(Long publisherId) {
+        PublisherInfo publisherInfo = publisherReader.getById(publisherId);
 
-        return PublisherResponse.from(publisher);
+        return PublisherResponseModel.from(publisherInfo);
     }
 
     // 퍼블리셔를 조회하면서 모든 배너 위치 포함 조회
     @Transactional(readOnly = true)
-    public PublisherDetailResponse getPublisherWithAdPlacementList(Long publisherId) {
-        Publisher publisher = publisherReader.getById(publisherId);
+    public PublisherDetailResponseModel getPublisherWithAdPlacementList(Long publisherId) {
+        PublisherInfo publisherInfo = publisherReader.getById(publisherId);
 
-        List<AdPlacement> adPlacementList = adPlacementReader.getAdPlacementList(publisher.getPublisherId());
+        List<AdPlacementInfo> adPlacementInfoList = adPlacementReader.getAdPlacementList(publisherInfo.publisherId());
 
-        return PublisherDetailResponse.from(publisher, adPlacementList);
+        return PublisherDetailResponseModel.from(publisherInfo, adPlacementInfoList);
+    }
+
+    @Transactional
+    public PublisherResponseModel updateStatus(Long publisherId, String status) {
+        PublisherInfo publisherInfo = publisherUpdater.updateStatus(publisherId, status);
+
+        return PublisherResponseModel.from(publisherInfo);
+    }
+
+    @Transactional
+    public PublisherResponseModel updateBlockedCategories(Long publisherId, SortedSet<String> blockedCategories) {
+        PublisherInfo publisherInfo = publisherUpdater.updateBlockedCategories(publisherId, blockedCategories);
+
+        return PublisherResponseModel.from(publisherInfo);
+    }
+
+    @Transactional
+    public PublisherResponseModel updateBlockedDomains(Long publisherId, SortedSet<String> blockedDomains) {
+        SortedSet<String> normalizedBlockedDomains = domainNormalizer.normalizeBlockedDomains(blockedDomains);
+
+        publisherValidator.validateBlockedDomains(normalizedBlockedDomains);
+
+        PublisherInfo publisherInfo = publisherUpdater.updateBlockedDomains(publisherId, normalizedBlockedDomains);
+
+        return PublisherResponseModel.from(publisherInfo);
     }
 }

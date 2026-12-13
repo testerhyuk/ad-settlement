@@ -26,6 +26,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class BiddingServiceTest {
+    private static final String ORIGIN = "https://test.com";
 
     @Mock
     private PublisherPlacementQueryPort publisherPlacementQueryPort;
@@ -72,7 +73,7 @@ class BiddingServiceTest {
 
         // when
         Optional<AdvertisementSelectionResult> result =
-                biddingService.requestAdvertisements(1L, 10L);
+                biddingService.requestAdvertisements(1L, 10L, ORIGIN);
 
         // then
         assertTrue(result.isPresent());
@@ -87,7 +88,7 @@ class BiddingServiceTest {
         );
 
         inOrder.verify(publisherPlacementQueryPort)
-                .validateActivePlacement(1L, 10L);
+                .validateActivePlacement(1L, 10L, ORIGIN);
 
         inOrder.verify(advertisementCandidatesQueryPort)
                 .findCandidates();
@@ -105,12 +106,12 @@ class BiddingServiceTest {
         // given
         doThrow(new IllegalStateException("광고 지면 검증 실패"))
                 .when(publisherPlacementQueryPort)
-                .validateActivePlacement(1L, 10L);
+                .validateActivePlacement(1L, 10L, ORIGIN);
 
         // when & then
         assertThrows(
                 IllegalStateException.class,
-                () -> biddingService.requestAdvertisements(1L, 10L)
+                () -> biddingService.requestAdvertisements(1L, 10L, ORIGIN)
         );
 
         verifyNoInteractions(advertisementCandidatesQueryPort);
@@ -132,13 +133,13 @@ class BiddingServiceTest {
 
         // when
         Optional<AdvertisementSelectionResult> result =
-                biddingService.requestAdvertisements(1L, 10L);
+                biddingService.requestAdvertisements(1L, 10L, ORIGIN);
 
         // then
         assertTrue(result.isEmpty());
 
         verify(publisherPlacementQueryPort)
-                .validateActivePlacement(1L, 10L);
+                .validateActivePlacement(1L, 10L, ORIGIN);
 
         verify(advertisementCandidatesQueryPort)
                 .findCandidates();

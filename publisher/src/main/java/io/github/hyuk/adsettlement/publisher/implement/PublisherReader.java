@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.publisher.implement;
 
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
 import io.github.hyuk.adsettlement.publisher.exception.DuplicateSiteUrlException;
 import io.github.hyuk.adsettlement.publisher.exception.PublisherIdNotFoundException;
 import io.github.hyuk.adsettlement.publisher.persistence.Publisher;
@@ -18,8 +19,10 @@ public class PublisherReader {
         }
     }
 
-    public Publisher getById(Long publisherId) {
-        return publisherRepository.findById(publisherId)
+    public PublisherInfo getById(Long publisherId) {
+        Publisher publisher = publisherRepository.findById(publisherId)
                 .orElseThrow(() -> new PublisherIdNotFoundException("존재하지 않는 퍼블리셔입니다."));
+
+        return PublisherMapper.toInfo(publisher);
     }
 }

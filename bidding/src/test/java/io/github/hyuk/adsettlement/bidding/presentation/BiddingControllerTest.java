@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(BiddingController.class)
 @DisplayName("비딩 컨트롤러 테스트")
 class BiddingControllerTest {
+    private static final String ORIGIN = "https://test.com";
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,11 +47,12 @@ class BiddingControllerTest {
                         candidate
                 );
 
-        when(biddingService.requestAdvertisements(1L, 10L))
+        when(biddingService.requestAdvertisements(1L, 10L, ORIGIN))
                 .thenReturn(Optional.of(selectionResult));
 
         // when & then
         mockMvc.perform(post("/api/v1/bidding/requests")
+                        .header("Origin", ORIGIN)
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {
@@ -73,14 +75,37 @@ class BiddingControllerTest {
                 .andExpect(jsonPath("$.landingUrl")
                         .value("https://shop.example.com/product/1"));
 
-        verify(biddingService).requestAdvertisements(1L, 10L);
+        verify(biddingService).requestAdvertisements(1L, 10L, ORIGIN);
     }
 
     @Test
     @DisplayName("광고 후보가 없으면 204 No Content를 반환한다")
     void requestAdvertisementNoContent() throws Exception {
         // given
-        when(biddingService.requestAdvertisements(1L, 10L))
+        when(biddingService.requestAdvertisements(1L, 10L, ORIGIN))
+                .thenReturn(Optional.empty());
+
+        // when & then
+        mockMvc.perform(post("/api/v1/bidding/requests")
+                        .header("Origin", ORIGIN)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "publisherId": 1,
+                                    "placementId": 10
+                                }
+                                """))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(biddingService).requestAdvertisements(1L, 10L, ORIGIN);
+    }
+
+    @Test
+    @DisplayName("Origin 헤더가 없으면 null로 서비스에 넘긴다")
+    void requestAdvertisementWithoutOrigin() throws Exception {
+        // given
+        when(biddingService.requestAdvertisements(1L, 10L, null))
                 .thenReturn(Optional.empty());
 
         // when & then
@@ -92,10 +117,9 @@ class BiddingControllerTest {
                                     "placementId": 10
                                 }
                                 """))
-                .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
+                .andExpect(status().isNoContent());
 
-        verify(biddingService).requestAdvertisements(1L, 10L);
+        verify(biddingService).requestAdvertisements(1L, 10L, null);
     }
 
     @Test
@@ -103,6 +127,7 @@ class BiddingControllerTest {
     void requestAdvertisementPublisherIdNull() throws Exception {
         // when & then
         mockMvc.perform(post("/api/v1/bidding/requests")
+                        .header("Origin", ORIGIN)
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {
@@ -120,6 +145,7 @@ class BiddingControllerTest {
     void requestAdvertisementPlacementIdZero() throws Exception {
         // when & then
         mockMvc.perform(post("/api/v1/bidding/requests")
+                        .header("Origin", ORIGIN)
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {

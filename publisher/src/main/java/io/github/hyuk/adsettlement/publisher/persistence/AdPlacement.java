@@ -1,6 +1,8 @@
 package io.github.hyuk.adsettlement.publisher.persistence;
 
-import io.github.hyuk.adsettlement.publisher.persistence.enums.PlacementStatus;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.AdPlacementFormat;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.AdPlacementImageSize;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.AdPlacementStatus;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -17,28 +19,51 @@ public class AdPlacement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "placement_id")
     private Long placementId;
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "publisher_id", nullable = false)
-    private Publisher publisher;
+    @Column(name = "publisher_id", nullable = false)
+    private Long publisherId;
     @Column(name = "placement_name", length = 100, nullable = false)
     private String placementName;
     @Column(name = "status", length = 10, nullable = false)
     @Enumerated(EnumType.STRING)
-    private PlacementStatus status;
+    private AdPlacementStatus status;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "format", nullable = false, length = 20)
+    private AdPlacementFormat format;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "size", nullable = false, length = 30)
+    private AdPlacementImageSize size;
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+    @Column(name = "updated_at")
+    private Instant updatedAt;
 
     public static AdPlacement create(
-            Publisher publisher,
-            String placementName
+            Long publisherId,
+            String placementName,
+            AdPlacementImageSize size
     ) {
         AdPlacement adPlacement = new AdPlacement();
 
-        adPlacement.publisher = publisher;
+        adPlacement.publisherId = publisherId;
         adPlacement.placementName = placementName;
-        adPlacement.status = PlacementStatus.ACTIVE;
+        adPlacement.status = AdPlacementStatus.ACTIVE;
+        adPlacement.format = AdPlacementFormat.BANNER;
+        adPlacement.size = size;
         adPlacement.createdAt = Instant.now();
 
         return adPlacement;
+    }
+
+    public boolean isActive() {
+        return status == AdPlacementStatus.ACTIVE;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.updatedAt = Instant.now();
+    }
+
+    public void updateStatus(AdPlacementStatus status) {
+        this.status = status;
     }
 }
