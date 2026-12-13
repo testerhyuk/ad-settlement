@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 
@@ -19,11 +20,13 @@ public class BiddingController {
 
     @PostMapping("/api/v1/bidding/requests")
     public ResponseEntity<BiddingResponse> requestAdvertisement(
-            @RequestBody @Valid BiddingRequest request
+            @RequestBody @Valid BiddingRequest request,
+            @RequestHeader(value = "Origin", required = false) String origin
     ) {
         return biddingService.requestAdvertisements(
                         request.publisherId(),
-                        request.placementId()
+                        request.placementId(),
+                        origin
                 )
                 .map(BiddingResponse::from)
                 .map(ResponseEntity::ok)

@@ -1,9 +1,6 @@
 package io.github.hyuk.adsettlement.publisher.presentation.advice;
 
-import io.github.hyuk.adsettlement.publisher.exception.AdPlacementNotFoundException;
-import io.github.hyuk.adsettlement.publisher.exception.AdPlacementPublisherMismatchException;
-import io.github.hyuk.adsettlement.publisher.exception.DuplicatePublisherIdAndPlacementNameException;
-import io.github.hyuk.adsettlement.publisher.exception.InactiveAdPlacementException;
+import io.github.hyuk.adsettlement.publisher.exception.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -46,6 +43,24 @@ public class AdPlacementExceptionHandler {
     ) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidAdPlacementImageSizeException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidAdPlacementImageSize(
+            InvalidAdPlacementImageSizeException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidAdPlacementStatusException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidAdPlacementStatus(
+            InvalidAdPlacementStatusException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("message", exception.getMessage()));
     }
 }

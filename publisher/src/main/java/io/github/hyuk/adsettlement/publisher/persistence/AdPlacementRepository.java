@@ -7,7 +7,7 @@ import java.util.List;
 
 @Repository
 public interface AdPlacementRepository extends JpaRepository<AdPlacement, Long> {
-    boolean existsByPublisher_PublisherIdAndPlacementName(Long publisherId, String placementName);
+    boolean existsByPublisherIdAndPlacementName(Long publisherId, String placementName);
 
-    List<AdPlacement> findAllByPublisher_PublisherId(Long publisherId);
+    List<AdPlacement> findAllByPublisherId(Long publisherId);
 }

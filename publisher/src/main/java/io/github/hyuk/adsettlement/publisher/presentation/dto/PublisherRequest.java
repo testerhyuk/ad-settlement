@@ -3,6 +3,9 @@ package io.github.hyuk.adsettlement.publisher.presentation.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.SortedSet;
+import java.util.TreeSet;
+
 public record PublisherRequest(
         @NotBlank
         @Size(max = 100)
@@ -10,6 +13,13 @@ public record PublisherRequest(
 
         @NotBlank
         @Size(max = 255)
-        String siteUrl
+        String siteUrl,
+
+        SortedSet<String> blockedCategories,
+        SortedSet<String> blockedDomains
 ) {
+        public PublisherRequest {
+                blockedCategories = blockedCategories == null ? new TreeSet<>() : blockedCategories;
+                blockedDomains = blockedDomains == null ? new TreeSet<>() : blockedDomains;
+        }
 }

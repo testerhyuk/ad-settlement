@@ -1,9 +1,9 @@
 package io.github.hyuk.adsettlement.publisher.presentation;
 
 import io.github.hyuk.adsettlement.publisher.business.PublisherService;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.PublisherDetailResponse;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.PublisherRequest;
-import io.github.hyuk.adsettlement.publisher.presentation.dto.PublisherResponse;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherDetailResponseModel;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherResponseModel;
+import io.github.hyuk.adsettlement.publisher.presentation.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,14 +17,23 @@ public class PublisherController {
 
     @PostMapping("/api/v1/publishers")
     public ResponseEntity<PublisherResponse> register(@RequestBody @Valid PublisherRequest request) {
-        PublisherResponse response = publisherService.register(request);
+        PublisherResponseModel publisherResponseModel = publisherService.register(
+                request.publisherName(),
+                request.siteUrl(),
+                request.blockedCategories(),
+                request.blockedDomains()
+        );
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/api/v1/publishers/{publisherId}")
     public ResponseEntity<PublisherResponse> getPublisher(@PathVariable("publisherId") Long publisherId) {
-        PublisherResponse response = publisherService.getPublisher(publisherId);
+        PublisherResponseModel publisherResponseModel = publisherService.getPublisher(publisherId);
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
@@ -33,7 +42,51 @@ public class PublisherController {
     public ResponseEntity<PublisherDetailResponse> getPublisherWithAdPlacementList(
             @PathVariable("publisherId") Long publisherId
     ) {
-        PublisherDetailResponse response = publisherService.getPublisherWithAdPlacementList(publisherId);
+        PublisherDetailResponseModel publisherDetailResponseModel = publisherService.getPublisherWithAdPlacementList(publisherId);
+
+        PublisherDetailResponse response = PublisherDetailResponse.from(publisherDetailResponseModel);
+
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PatchMapping("/api/v1/admin/publishers/{publisherId}/status")
+    public ResponseEntity<PublisherResponse> updateStatus(
+            @PathVariable("publisherId") Long publisherId,
+            @RequestBody @Valid PublisherStatusRequest request
+    ) {
+        PublisherResponseModel publisherResponseModel = publisherService.updateStatus(publisherId, request.status());
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
+
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PutMapping("/api/v1/admin/publishers/{publisherId}/blocked-categories")
+    public ResponseEntity<PublisherResponse> updateBlockedCategories(
+            @PathVariable("publisherId") Long publisherId,
+            @RequestBody @Valid BlockedCategoryRequest request
+    ) {
+        PublisherResponseModel publisherResponseModel = publisherService.updateBlockedCategories(
+                publisherId,
+                request.blockedCategories()
+        );
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
+
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PutMapping("/api/v1/admin/publishers/{publisherId}/blocked-domains")
+    public ResponseEntity<PublisherResponse> updateBlockedDomains(
+            @PathVariable("publisherId") Long publisherId,
+            @RequestBody @Valid BlockedDomainRequest request
+    ) {
+        PublisherResponseModel publisherResponseModel = publisherService.updateBlockedDomains(
+                publisherId,
+                request.blockedDomains()
+        );
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }

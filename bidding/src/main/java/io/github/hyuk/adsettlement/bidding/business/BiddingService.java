@@ -2,6 +2,7 @@ package io.github.hyuk.adsettlement.bidding.business;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
+import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementQueryResponse;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRanker;
@@ -23,11 +24,14 @@ public class BiddingService {
 
     public Optional<AdvertisementSelectionResult> requestAdvertisements(
             Long publisherId,
-            Long placementId
+            Long placementId,
+            String origin
     ) {
         // 1. 퍼블리셔 및 광고 지면 검증
-        publisherPlacementQueryPort.validateActivePlacement(
-                publisherId, placementId
+        PublisherPlacementQueryResponse queryResponse = publisherPlacementQueryPort.validateActivePlacement(
+                publisherId,
+                placementId,
+                origin
         );
 
         // 2. 광고 후보 조회

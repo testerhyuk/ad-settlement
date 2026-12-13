@@ -6,6 +6,9 @@ import jakarta.validation.constraints.Size;
 public record AdPlacementRequest(
         @NotBlank
         @Size(max = 100)
-        String placementName
+        String placementName,
+
+        @NotBlank
+        String size
 ) {
 }
