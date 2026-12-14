@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.publisher.presentation.advice;
 
 import io.github.hyuk.adsettlement.publisher.exception.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 
 @RestControllerAdvice
+@Slf4j
 public class PublisherExceptionHandler {
     @ExceptionHandler(DuplicateSiteUrlException.class)
     public ResponseEntity<Map<String, String>> handleDuplicateSiteUrl(
@@ -86,6 +88,8 @@ public class PublisherExceptionHandler {
     public ResponseEntity<Map<String, String>> handleOriginMismatch(
             OriginMismatchException exception
     ) {
+        log.warn("publisher origin mismatch. {}", exception.getMessage());
+
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(Map.of("message", exception.getMessage()));
