@@ -1,7 +1,6 @@
 package io.github.hyuk.adsettlement.advertising.presentation.dto;
 
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserDetailResponseModel;
 
 import java.time.Instant;
 import java.util.List;
@@ -13,16 +12,13 @@ public record AdvertiserDetailResponse(
         Instant createdAt,
         List<AdvertisementResponse> advertisements
 ) {
-    public static AdvertiserDetailResponse from(
-            Advertiser advertiser,
-            List<Advertisement> advertisements
-    ) {
+    public static AdvertiserDetailResponse from(AdvertiserDetailResponseModel advertiser) {
         return new AdvertiserDetailResponse(
-                advertiser.getAdvertiserId(),
-                advertiser.getAdvertiserName(),
-                advertiser.getBusinessRegistrationNumber(),
-                advertiser.getCreatedAt(),
-                advertisements.stream()
+                advertiser.advertiserId(),
+                advertiser.advertiserName(),
+                advertiser.businessRegistrationNumber(),
+                advertiser.createdAt(),
+                advertiser.advertisements().stream()
                         .map(AdvertisementResponse::from)
                         .toList()
         );

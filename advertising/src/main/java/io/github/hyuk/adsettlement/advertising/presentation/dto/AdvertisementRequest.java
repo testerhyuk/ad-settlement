@@ -1,11 +1,10 @@
 package io.github.hyuk.adsettlement.advertising.presentation.dto;
 
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.SortedSet;
 
 public record AdvertisementRequest(
         @NotNull
@@ -30,11 +29,11 @@ public record AdvertisementRequest(
         @Digits(integer = 19, fraction = 0)
         BigDecimal conversionPrice,
 
-        @NotNull
-        AdvertisementStatus status,
+        @NotBlank
+        String status,
 
-        @NotNull
-        AdvertisementType advertisementType,
+        @NotBlank
+        String advertisementType,
 
         @NotNull
         Instant startedAt,
@@ -43,7 +42,11 @@ public record AdvertisementRequest(
         Instant expiredAt,
 
         @NotBlank
-        String landingUrl
+        String landingUrl,
+
+        // 민감 카테고리 목록, 일반 광고는 빈 목록
+        @NotNull
+        SortedSet<String> categories
 ) {
         @AssertTrue(message = "광고 시작 시각은 종료 시각보다 이전이어야 합니다.")
         public boolean isValidPeriod() {

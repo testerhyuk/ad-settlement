@@ -1,6 +1,6 @@
 package io.github.hyuk.adsettlement.advertising.presentation.dto;
 
-import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserResponseModel;
 
 import java.time.Instant;
 
@@ -10,12 +10,12 @@ public record AdvertiserResponse(
         String businessRegistrationNumber,
         Instant createdAt
 ) {
-    public static AdvertiserResponse from(Advertiser advertiser) {
+    public static AdvertiserResponse from(AdvertiserResponseModel advertiser) {
         return new AdvertiserResponse(
-                advertiser.getAdvertiserId(),
-                advertiser.getAdvertiserName(),
-                advertiser.getBusinessRegistrationNumber(),
-                advertiser.getCreatedAt()
+                advertiser.advertiserId(),
+                advertiser.advertiserName(),
+                advertiser.businessRegistrationNumber(),
+                advertiser.createdAt()
         );
     }
 }

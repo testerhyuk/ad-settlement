@@ -1,9 +1,10 @@
 package io.github.hyuk.adsettlement.advertising.presentation.dto;
 
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.SortedSet;
 
 public record AdvertisementResponse(
         Long advertisementId,
@@ -17,22 +18,24 @@ public record AdvertisementResponse(
         Instant createdAt,
         Instant startedAt,
         Instant expiredAt,
-        String landingUrl
+        String landingUrl,
+        SortedSet<String> categories
 ) {
-    public static AdvertisementResponse from(Advertisement advertisement) {
+    public static AdvertisementResponse from(AdvertisementResponseModel advertisement) {
         return new AdvertisementResponse(
-                advertisement.getAdvertisementId(),
-                advertisement.getAdvertiser().getAdvertiserId(),
-                advertisement.getAdvertisementName(),
-                advertisement.getBudgetAmount(),
-                advertisement.getImpressionPrice(),
-                advertisement.getConversionPrice(),
-                advertisement.getStatus().name(),
-                advertisement.getAdvertisementType().name(),
-                advertisement.getCreatedAt(),
-                advertisement.getStartedAt(),
-                advertisement.getExpiredAt(),
-                advertisement.getLandingUrl()
+                advertisement.advertisementId(),
+                advertisement.advertiserId(),
+                advertisement.advertisementName(),
+                advertisement.budgetAmount(),
+                advertisement.impressionPrice(),
+                advertisement.conversionPrice(),
+                advertisement.status(),
+                advertisement.advertisementType(),
+                advertisement.createdAt(),
+                advertisement.startedAt(),
+                advertisement.expiredAt(),
+                advertisement.landingUrl(),
+                advertisement.categories()
         );
     }
 }

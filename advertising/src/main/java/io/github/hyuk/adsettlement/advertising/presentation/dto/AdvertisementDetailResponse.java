@@ -1,9 +1,11 @@
 package io.github.hyuk.adsettlement.advertising.presentation.dto;
 
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementDetailResponseModel;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
+import java.util.SortedSet;
 
 public record AdvertisementDetailResponse(
         Long advertisementId,
@@ -18,23 +20,29 @@ public record AdvertisementDetailResponse(
         Instant createdAt,
         Instant startedAt,
         Instant expiredAt,
-        String landingUrl
+        String landingUrl,
+        SortedSet<String> categories,
+        List<CreativeResponse> creatives
 ) {
-    public static AdvertisementDetailResponse from(Advertisement advertisement) {
+    public static AdvertisementDetailResponse from(AdvertisementDetailResponseModel advertisement) {
         return new AdvertisementDetailResponse(
-                advertisement.getAdvertisementId(),
-                advertisement.getAdvertiser().getAdvertiserId(),
-                advertisement.getAdvertiser().getAdvertiserName(),
-                advertisement.getAdvertisementName(),
-                advertisement.getBudgetAmount(),
-                advertisement.getImpressionPrice(),
-                advertisement.getConversionPrice(),
-                advertisement.getStatus().name(),
-                advertisement.getAdvertisementType().name(),
-                advertisement.getCreatedAt(),
-                advertisement.getStartedAt(),
-                advertisement.getExpiredAt(),
-                advertisement.getLandingUrl()
+                advertisement.advertisementId(),
+                advertisement.advertiserId(),
+                advertisement.advertiserName(),
+                advertisement.advertisementName(),
+                advertisement.budgetAmount(),
+                advertisement.impressionPrice(),
+                advertisement.conversionPrice(),
+                advertisement.status(),
+                advertisement.advertisementType(),
+                advertisement.createdAt(),
+                advertisement.startedAt(),
+                advertisement.expiredAt(),
+                advertisement.landingUrl(),
+                advertisement.categories(),
+                advertisement.creatives().stream()
+                        .map(CreativeResponse::from)
+                        .toList()
         );
     }
 }

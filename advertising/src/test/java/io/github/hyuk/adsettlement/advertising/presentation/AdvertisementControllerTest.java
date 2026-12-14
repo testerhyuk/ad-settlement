@@ -1,15 +1,15 @@
-
 package io.github.hyuk.adsettlement.advertising.presentation;
 
 import io.github.hyuk.adsettlement.advertising.business.AdvertisementService;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementDetailResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.CreativeResponseModel;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateAdvertisementNameException;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
+import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementCategoryException;
+import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementStatusException;
+import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementTypeException;
 import io.github.hyuk.adsettlement.advertising.presentation.advice.AdvertisementExceptionHandler;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementDetailResponse;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementRequest;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,8 +21,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,26 +46,28 @@ class AdvertisementControllerTest {
     @MockitoBean
     private AdvertisementService advertisementService;
 
+    private static final SortedSet<String> CATEGORIES = new TreeSet<>(List.of("ALCOHOL"));
+
     @Test
-    @DisplayName("광고 등록 성공 시 201 Created 반환")
+    @DisplayName("광고 등록 성공 시 201 Created 반환, 요청 값을 그대로 서비스에 넘긴다")
     void register() throws Exception {
-        AdvertisementResponse response = new AdvertisementResponse(
+        AdvertisementResponseModel response = new AdvertisementResponseModel(
                 1L,
                 1L,
                 "V",
                 BigDecimal.valueOf(1_000_000),
                 BigDecimal.valueOf(100),
                 BigDecimal.valueOf(10_000),
-                AdvertisementStatus.ACTIVE.name(),
-                AdvertisementType.PURCHASE.name(),
+                "ACTIVE",
+                "PURCHASE",
                 Instant.parse("2026-11-28T09:00:00Z"),
                 Instant.parse("2026-11-29T09:00:00Z"),
                 Instant.parse("2026-12-29T09:00:00Z"),
-                "https://shop.example.com/product"
+                "https://shop.example.com/product",
+                CATEGORIES
         );
 
-        when(advertisementService.register(any(AdvertisementRequest.class)))
-                .thenReturn(response);
+        whenRegister().thenReturn(response);
 
         mockMvc.perform(post("/api/v1/advertisements")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -75,17 +81,95 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.startedAt").exists())
                 .andExpect(jsonPath("$.expiredAt").exists())
-                .andExpect(jsonPath("$.landingUrl")
-                        .value("https://shop.example.com/product"));
+                .andExpect(jsonPath("$.landingUrl").value("https://shop.example.com/product"))
+                .andExpect(jsonPath("$.categories[0]").value("ALCOHOL"));
 
-        verify(advertisementService).register(any(AdvertisementRequest.class));
+        verify(advertisementService).register(
+                eq(1L),
+                eq("V"),
+                argThat(amount -> amount.compareTo(BigDecimal.valueOf(1_000_000)) == 0),
+                argThat(price -> price.compareTo(BigDecimal.valueOf(100)) == 0),
+                argThat(price -> price.compareTo(BigDecimal.valueOf(10_000)) == 0),
+                eq("ACTIVE"),
+                eq("PURCHASE"),
+                eq(Instant.parse("2026-11-29T09:00:00Z")),
+                eq(Instant.parse("2026-12-29T09:00:00Z")),
+                eq("https://shop.example.com/product"),
+                eq(CATEGORIES)
+        );
     }
 
     @Test
-    @DisplayName("잘못된 광고 상태값으로 요청하면 400 Bad Request 반환")
+    @DisplayName("잘못된 광고 상태값이면 400 Bad Request 반환")
     void registerWithInvalidStatus() throws Exception {
+        whenRegister().thenThrow(new InvalidAdvertisementStatusException("잘못된 광고 상태값입니다."));
+
+        mockMvc.perform(post("/api/v1/advertisements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validAdvertisementRequestJson()
+                                .replace("\"status\": \"ACTIVE\"", "\"status\": \"INVALID\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("잘못된 광고 상태값입니다."));
+    }
+
+    @Test
+    @DisplayName("잘못된 광고 타입이면 400 Bad Request 반환")
+    void registerWithInvalidType() throws Exception {
+        whenRegister().thenThrow(new InvalidAdvertisementTypeException("잘못된 광고 타입입니다."));
+
+        mockMvc.perform(post("/api/v1/advertisements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validAdvertisementRequestJson()
+                                .replace("\"advertisementType\": \"PURCHASE\"", "\"advertisementType\": \"INVALID\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("잘못된 광고 타입입니다."));
+    }
+
+    @Test
+    @DisplayName("잘못된 광고 카테고리면 400 Bad Request 반환")
+    void registerWithInvalidCategory() throws Exception {
+        whenRegister().thenThrow(new InvalidAdvertisementCategoryException("잘못된 광고 카테고리입니다."));
+
+        mockMvc.perform(post("/api/v1/advertisements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validAdvertisementRequestJson()
+                                .replace("\"categories\": [\"ALCOHOL\"]", "\"categories\": [\"FASHION\"]")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("잘못된 광고 카테고리입니다."));
+    }
+
+    @Test
+    @DisplayName("카테고리가 빈 목록이면 일반 광고로 등록 요청을 넘긴다")
+    void registerWithEmptyCategories() throws Exception {
+        whenRegister().thenReturn(new AdvertisementResponseModel(
+                1L, 1L, "V",
+                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
+                "ACTIVE", "PURCHASE",
+                Instant.parse("2026-11-28T09:00:00Z"),
+                Instant.parse("2026-11-29T09:00:00Z"),
+                Instant.parse("2026-12-29T09:00:00Z"),
+                "https://shop.example.com/product",
+                new TreeSet<>()
+        ));
+
+        mockMvc.perform(post("/api/v1/advertisements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validAdvertisementRequestJson()
+                                .replace("\"categories\": [\"ALCOHOL\"]", "\"categories\": []")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categories").isEmpty());
+
+        verify(advertisementService).register(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                eq(new TreeSet<String>())
+        );
+    }
+
+    @Test
+    @DisplayName("카테고리 누락 시 400 Bad Request 반환")
+    void registerWithoutCategories() throws Exception {
         String request = validAdvertisementRequestJson()
-                .replace("\"status\": \"ACTIVE\"", "\"status\": \"INVALID\"");
+                .replace(",\n    \"categories\": [\"ALCOHOL\"]", "");
 
         assertBadRequest(request);
     }
@@ -93,26 +177,23 @@ class AdvertisementControllerTest {
     @Test
     @DisplayName("중복된 광고 이름으로 등록하면 409 Conflict 반환")
     void registerWithDuplicateAdvertisementName() throws Exception {
-        when(advertisementService.register(any(AdvertisementRequest.class)))
-                .thenThrow(new DuplicateAdvertisementNameException("이미 등록된 광고입니다."));
+        whenRegister().thenThrow(new DuplicateAdvertisementNameException("이미 등록된 광고입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("이미 등록된 광고입니다."));
-
-        verify(advertisementService).register(any(AdvertisementRequest.class));
     }
 
     @Test
-    @DisplayName("광고 단건 조회 성공")
+    @DisplayName("광고 단건 조회 시 카테고리와 소재 목록을 함께 반환")
     void getAdvertisement() throws Exception {
         Instant createdAt = Instant.parse("2026-11-28T09:00:00Z");
         Instant startedAt = Instant.parse("2026-12-01T00:00:00Z");
         Instant expiredAt = Instant.parse("2026-12-31T23:59:59Z");
 
-        AdvertisementDetailResponse response = new AdvertisementDetailResponse(
+        AdvertisementDetailResponseModel response = new AdvertisementDetailResponseModel(
                 10L,
                 1L,
                 "A",
@@ -125,11 +206,14 @@ class AdvertisementControllerTest {
                 createdAt,
                 startedAt,
                 expiredAt,
-                "https://shop.example.com/product/10"
+                "https://shop.example.com/product/10",
+                CATEGORIES,
+                List.of(new CreativeResponseModel(
+                        100L, 10L, "BANNER", "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png", createdAt
+                ))
         );
 
-        when(advertisementService.getAdvertisement(10L))
-                .thenReturn(response);
+        when(advertisementService.getAdvertisement(10L)).thenReturn(response);
 
         mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 10L))
                 .andExpect(status().isOk())
@@ -145,8 +229,13 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.startedAt").exists())
                 .andExpect(jsonPath("$.expiredAt").exists())
-                .andExpect(jsonPath("$.landingUrl")
-                        .value("https://shop.example.com/product/10"));
+                .andExpect(jsonPath("$.landingUrl").value("https://shop.example.com/product/10"))
+                .andExpect(jsonPath("$.categories[0]").value("ALCOHOL"))
+                .andExpect(jsonPath("$.creatives.length()").value(1))
+                .andExpect(jsonPath("$.creatives[0].creativeId").value(100))
+                .andExpect(jsonPath("$.creatives[0].format").value("BANNER"))
+                .andExpect(jsonPath("$.creatives[0].size").value("MEDIUM_RECTANGLE"))
+                .andExpect(jsonPath("$.creatives[0].imageUrl").value("https://cdn.example.com/a.png"));
 
         verify(advertisementService).getAdvertisement(10L);
     }
@@ -155,11 +244,11 @@ class AdvertisementControllerTest {
     @DisplayName("존재하지 않는 광고 조회 시 404 반환")
     void getAdvertisementNotFound() throws Exception {
         when(advertisementService.getAdvertisement(999L))
-                .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다."));
+                .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다. advertisementId=999"));
 
         mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 999L))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("존재하지 않는 광고입니다."));
+                .andExpect(jsonPath("$.message").value("존재하지 않는 광고입니다. advertisementId=999"));
 
         verify(advertisementService).getAdvertisement(999L);
     }
@@ -174,10 +263,19 @@ class AdvertisementControllerTest {
     }
 
     @Test
+    @DisplayName("광고 상태 누락 시 400 Bad Request 반환")
+    void registerWithoutStatus() throws Exception {
+        String request = validAdvertisementRequestJson()
+                .replace("\"status\": \"ACTIVE\",\n", "");
+
+        assertBadRequest(request);
+    }
+
+    @Test
     @DisplayName("랜딩 URL 누락 시 400 Bad Request 반환")
     void registerWithoutLandingUrl() throws Exception {
         String request = validAdvertisementRequestJson()
-                .replace(",\n    \"landingUrl\": \"https://shop.example.com/product\"", "");
+                .replace("    \"landingUrl\": \"https://shop.example.com/product\",\n", "");
 
         assertBadRequest(request);
     }
@@ -221,6 +319,12 @@ class AdvertisementControllerTest {
         assertBadRequest(request);
     }
 
+    private org.mockito.stubbing.OngoingStubbing<AdvertisementResponseModel> whenRegister() {
+        return when(advertisementService.register(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+        ));
+    }
+
     private String validAdvertisementRequestJson() {
         return """
                 {
@@ -233,7 +337,8 @@ class AdvertisementControllerTest {
                     "advertisementType": "PURCHASE",
                     "startedAt": "2026-11-29T09:00:00Z",
                     "expiredAt": "2026-12-29T09:00:00Z",
-                    "landingUrl": "https://shop.example.com/product"
+                    "landingUrl": "https://shop.example.com/product",
+                    "categories": ["ALCOHOL"]
                 }
                 """;
     }
@@ -244,7 +349,8 @@ class AdvertisementControllerTest {
                         .content(request))
                 .andExpect(status().isBadRequest());
 
-        verify(advertisementService, never())
-                .register(any(AdvertisementRequest.class));
+        verify(advertisementService, never()).register(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+        );
     }
 }

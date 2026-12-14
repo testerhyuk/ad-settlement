@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.advertising.persistence;
 
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementCategory;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.advertising.support.AdvertisementTestApplicationConfig;
@@ -16,6 +17,7 @@ import org.springframework.test.context.ContextConfiguration;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -153,7 +155,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
         // given
         advertisementRepository.save(
                 Advertisement.create(
-                        advertiser,
+                        advertiser.getAdvertiserId(),
                         "비활성 광고",
                         new BigDecimal("1000.00"),
                         new BigDecimal("1000.00"),
@@ -162,7 +164,8 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         AdvertisementType.PURCHASE,
                         now.minusSeconds(3600),
                         now.plusSeconds(3600),
-                        "https://example.com"
+                        "https://example.com",
+                        new TreeSet<>()
                 )
         );
 
@@ -180,7 +183,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
         // given
         advertisementRepository.save(
                 Advertisement.create(
-                        advertiser,
+                        advertiser.getAdvertiserId(),
                         "기간 만료 광고",
                         new BigDecimal("1000.00"),
                         new BigDecimal("1000.00"),
@@ -189,7 +192,8 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         AdvertisementType.PURCHASE,
                         now.minusSeconds(7200),
                         now.minusSeconds(3600),
-                        "https://example.com"
+                        "https://example.com",
+                        new TreeSet<>()
                 )
         );
 
@@ -207,7 +211,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
         // given
         advertisementRepository.save(
                 Advertisement.create(
-                        advertiser,
+                        advertiser.getAdvertiserId(),
                         "집행 예정 광고",
                         new BigDecimal("1000.00"),
                         new BigDecimal("1000.00"),
@@ -216,7 +220,8 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         AdvertisementType.PURCHASE,
                         now.plusSeconds(3600),
                         now.plusSeconds(7200),
-                        "https://example.com"
+                        "https://example.com",
+                        new TreeSet<>()
                 )
         );
 
@@ -311,6 +316,104 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
         assertThat(findBudget(advertisementId)).isEqualByComparingTo("998.499");
     }
 
+    // ===== 광고주 ID 참조 / 카테고리 =====
+
+    @Test
+    @DisplayName("광고주 ID와 광고 이름으로 중복 여부를 확인한다")
+    void existsByAdvertiserIdAndAdvertisementName() {
+        // given
+        saveWithBudget("중복 확인 광고", "1000");
+
+        // when & then
+        assertThat(advertisementRepository.existsByAdvertiserIdAndAdvertisementName(
+                advertiser.getAdvertiserId(), "중복 확인 광고")).isTrue();
+        assertThat(advertisementRepository.existsByAdvertiserIdAndAdvertisementName(
+                advertiser.getAdvertiserId(), "없는 광고")).isFalse();
+    }
+
+    @Test
+    @DisplayName("광고주 ID로 그 광고주의 광고만 조회한다")
+    void findAllByAdvertiserId() {
+        // given
+        Advertiser otherAdvertiser = advertiserRepository.save(
+                Advertiser.create("다른 광고주", "0987654321")
+        );
+
+        saveWithBudget("내 광고 1", "1000");
+        saveWithBudget("내 광고 2", "1000");
+        advertisementRepository.save(
+                Advertisement.create(
+                        otherAdvertiser.getAdvertiserId(),
+                        "다른 광고주의 광고",
+                        new BigDecimal("1000"),
+                        new BigDecimal("1000"),
+                        new BigDecimal("100.00"),
+                        AdvertisementStatus.ACTIVE,
+                        AdvertisementType.SIGN_UP,
+                        now.minusSeconds(3600),
+                        now.plusSeconds(3600),
+                        "https://example.com",
+                        new TreeSet<>()
+                )
+        );
+
+        // when
+        List<Advertisement> advertisements =
+                advertisementRepository.findAllByAdvertiserId(advertiser.getAdvertiserId());
+
+        // then
+        assertThat(advertisements)
+                .extracting(Advertisement::getAdvertisementName)
+                .containsExactlyInAnyOrder("내 광고 1", "내 광고 2");
+    }
+
+    @Test
+    @DisplayName("카테고리 여러 개를 배열 컬럼에 저장하고 그대로 읽어 온다")
+    void saveCategories() {
+        // given
+        Long advertisementId = advertisementRepository.save(
+                Advertisement.create(
+                        advertiser.getAdvertiserId(),
+                        "카테고리 광고",
+                        new BigDecimal("1000"),
+                        new BigDecimal("1000"),
+                        new BigDecimal("100.00"),
+                        AdvertisementStatus.ACTIVE,
+                        AdvertisementType.SIGN_UP,
+                        now.minusSeconds(3600),
+                        now.plusSeconds(3600),
+                        "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementCategory.WEIGHT_LOSS, AdvertisementCategory.COSMETIC_PROCEDURES))
+                )
+        ).getAdvertisementId();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        // when
+        Advertisement found = advertisementRepository.findById(advertisementId).orElseThrow();
+
+        // then
+        assertThat(found.getCategories())
+                .containsExactly(AdvertisementCategory.WEIGHT_LOSS, AdvertisementCategory.COSMETIC_PROCEDURES);
+    }
+
+    @Test
+    @DisplayName("카테고리가 없는 광고는 빈 배열로 저장된다")
+    void saveEmptyCategories() {
+        // given
+        Long advertisementId = saveWithBudget("일반 광고", "1000");
+
+        entityManager.flush();
+        entityManager.clear();
+
+        // when
+        Advertisement found = advertisementRepository.findById(advertisementId).orElseThrow();
+
+        // then
+        assertThat(found.getCategories()).isEmpty();
+    }
+
     private Long saveWithBudget(String name, String budget) {
         return advertisementRepository.save(
                 createAdvertisement(name, budget, "1000", AdvertisementType.SIGN_UP)
@@ -334,7 +437,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
             AdvertisementType type
     ) {
         return Advertisement.create(
-                advertiser,
+                advertiser.getAdvertiserId(),
                 name,
                 new BigDecimal(budget),
                 new BigDecimal(impressionPrice),
@@ -343,7 +446,8 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                 type,
                 now.minusSeconds(3600),
                 now.plusSeconds(3600),
-                "https://example.com"
+                "https://example.com",
+                new TreeSet<>()
         );
     }
 }

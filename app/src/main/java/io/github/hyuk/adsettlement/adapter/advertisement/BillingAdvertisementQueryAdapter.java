@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.adapter.advertisement;
 
+import io.github.hyuk.adsettlement.advertising.business.AdvertisementBudgetService;
 import io.github.hyuk.adsettlement.advertising.business.AdvertisementQueryService;
 import io.github.hyuk.adsettlement.billing.business.port.AdvertisementQueryPort;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 @RequiredArgsConstructor
 public class BillingAdvertisementQueryAdapter implements AdvertisementQueryPort {
     private final AdvertisementQueryService advertisementQueryService;
+    private final AdvertisementBudgetService advertisementBudgetService;
 
     @Override
     public Long getAdvertiserId(Long advertisementId) {
@@ -19,11 +21,11 @@ public class BillingAdvertisementQueryAdapter implements AdvertisementQueryPort 
 
     @Override
     public int deduct(Long advertisementId, BigDecimal deductionAmount) {
-        return advertisementQueryService.deduct(advertisementId, deductionAmount);
+        return advertisementBudgetService.deduct(advertisementId, deductionAmount);
     }
 
     @Override
     public void restore(Long advertisementId, BigDecimal restoreAmount) {
-        advertisementQueryService.restore(advertisementId, restoreAmount);
+        advertisementBudgetService.restore(advertisementId, restoreAmount);
     }
 }

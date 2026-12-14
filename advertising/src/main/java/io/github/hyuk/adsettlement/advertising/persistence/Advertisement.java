@@ -1,14 +1,19 @@
 package io.github.hyuk.adsettlement.advertising.persistence;
 
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementCategory;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 @Entity
 @Table(name = "advertisement")
@@ -19,9 +24,8 @@ public class Advertisement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "advertisement_id")
     private Long advertisementId;
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "advertiser_id", nullable = false)
-    private Advertiser advertiser;
+    @Column(name = "advertiser_id", nullable = false)
+    private Long advertiserId;
     @Column(name = "advertisement_name", nullable = false, length = 100)
     private String advertisementName;
     @Column(name = "budget_amount", precision = 19, scale = 2, nullable = false)
@@ -44,15 +48,20 @@ public class Advertisement {
     private Instant expiredAt;
     @Column(name = "landing_url", nullable = false, columnDefinition = "TEXT")
     private String landingUrl;
+    @Column(name = "categories", nullable = false)
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Enumerated(EnumType.STRING)
+    private SortedSet<AdvertisementCategory> categories = new TreeSet<>();
 
     public static Advertisement create(
-            Advertiser advertiser, String advertisementName, BigDecimal budgetAmount,
+            Long advertiserId, String advertisementName, BigDecimal budgetAmount,
             BigDecimal impressionPrice, BigDecimal conversionPrice, AdvertisementStatus status,
-            AdvertisementType advertisementType ,Instant startedAt, Instant expiredAt, String landingUrl
+            AdvertisementType advertisementType, Instant startedAt, Instant expiredAt, String landingUrl,
+            SortedSet<AdvertisementCategory> categories
     ) {
         Advertisement advertisement = new Advertisement();
 
-        advertisement.advertiser = advertiser;
+        advertisement.advertiserId = advertiserId;
         advertisement.advertisementName = advertisementName;
         advertisement.budgetAmount = budgetAmount;
         advertisement.impressionPrice = impressionPrice;
@@ -63,6 +72,7 @@ public class Advertisement {
         advertisement.startedAt = startedAt;
         advertisement.expiredAt = expiredAt;
         advertisement.landingUrl = landingUrl;
+        advertisement.categories = categories;
 
         return advertisement;
     }

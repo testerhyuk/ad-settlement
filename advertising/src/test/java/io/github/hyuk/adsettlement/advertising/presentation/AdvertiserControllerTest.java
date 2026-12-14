@@ -4,10 +4,9 @@ import io.github.hyuk.adsettlement.advertising.business.AdvertiserService;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateBusinessRegistrationNumberException;
 import io.github.hyuk.adsettlement.advertising.presentation.advice.AdvertiserExceptionHandler;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertiserDetailResponse;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertiserRequest;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertiserResponse;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserDetailResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserResponseModel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +19,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.TreeSet;
 
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,17 +45,14 @@ class AdvertiserControllerTest {
     @DisplayName("광고주 등록 성공 시 201 Created 반환")
     void register() throws Exception {
         // given
-        AdvertiserRequest request =
-                new AdvertiserRequest("A", "1234567890");
-
-        AdvertiserResponse response = new AdvertiserResponse(
+        AdvertiserResponseModel response = new AdvertiserResponseModel(
                 1L,
                 "A",
                 "1234567890",
                 Instant.parse("2026-11-27T09:00:00Z")
         );
 
-        when(advertiserService.register(any(AdvertiserRequest.class)))
+        when(advertiserService.register(anyString(), anyString()))
                 .thenReturn(response);
 
         // when & then
@@ -73,7 +70,7 @@ class AdvertiserControllerTest {
                 .andExpect(jsonPath("$.businessRegistrationNumber").value("1234567890"))
                 .andExpect(jsonPath("$.createdAt").exists());
 
-        verify(advertiserService).register(any(AdvertiserRequest.class));
+        verify(advertiserService).register("A", "1234567890");
     }
 
     @Test
@@ -94,7 +91,7 @@ class AdvertiserControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(advertiserService, never())
-                .register(any(AdvertiserRequest.class));
+                .register(anyString(), anyString());
     }
 
     @Test
@@ -108,7 +105,7 @@ class AdvertiserControllerTest {
                 }
                 """;
 
-        when(advertiserService.register(any(AdvertiserRequest.class)))
+        when(advertiserService.register(anyString(), anyString()))
                 .thenThrow(new DuplicateBusinessRegistrationNumberException(
                         "이미 등록된 사업자등록번호입니다."
                 ));
@@ -121,7 +118,7 @@ class AdvertiserControllerTest {
                 .andExpect(jsonPath("$.message")
                         .value("이미 등록된 사업자등록번호입니다."));
 
-        verify(advertiserService).register(any(AdvertiserRequest.class));
+        verify(advertiserService).register(anyString(), anyString());
     }
 
     @Test
@@ -130,7 +127,7 @@ class AdvertiserControllerTest {
         // given
         Instant createdAt = Instant.parse("2026-11-28T09:00:00Z");
 
-        AdvertiserResponse response = new AdvertiserResponse(
+        AdvertiserResponseModel response = new AdvertiserResponseModel(
                 1L,
                 "A",
                 "1234567890",
@@ -172,7 +169,7 @@ class AdvertiserControllerTest {
         // given
         Instant createdAt = Instant.parse("2026-11-28T09:00:00Z");
 
-        AdvertisementResponse advertisement = new AdvertisementResponse(
+        AdvertisementResponseModel advertisement = new AdvertisementResponseModel(
                 10L,
                 1L,
                 "A 광고",
@@ -184,10 +181,11 @@ class AdvertiserControllerTest {
                 createdAt,
                 Instant.parse("2026-12-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z"),
-                "https://shop.example.com/product/10"
+                "https://shop.example.com/product/10",
+                new TreeSet<>()
         );
 
-        AdvertiserDetailResponse response = new AdvertiserDetailResponse(
+        AdvertiserDetailResponseModel response = new AdvertiserDetailResponseModel(
                 1L,
                 "A",
                 "1234567890",
@@ -219,7 +217,7 @@ class AdvertiserControllerTest {
         // given
         Instant createdAt = Instant.parse("2026-11-28T09:00:00Z");
 
-        AdvertiserDetailResponse response = new AdvertiserDetailResponse(
+        AdvertiserDetailResponseModel response = new AdvertiserDetailResponseModel(
                 1L,
                 "신규 광고주",
                 "1234567890",

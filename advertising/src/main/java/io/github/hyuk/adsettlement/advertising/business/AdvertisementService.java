@@ -1,55 +1,84 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementDetailResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserInfo;
+import io.github.hyuk.adsettlement.advertising.business.model.CreativeInfo;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementAppender;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertiserReader;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementDetailResponse;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementRequest;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
+import io.github.hyuk.adsettlement.advertising.implement.CreativeReader;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.SortedSet;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdvertisementService {
     private final AdvertisementReader advertisementReader;
     private final AdvertisementAppender advertisementAppender;
     private final AdvertiserReader advertiserReader;
+    private final CreativeReader creativeReader;
 
     @Transactional
-    public AdvertisementResponse register(AdvertisementRequest request) {
-        Advertiser advertiser = advertiserReader.getById(request.advertiserId());
+    public AdvertisementResponseModel register(
+            Long advertiserId,
+            String advertisementName,
+            BigDecimal budgetAmount,
+            BigDecimal impressionPrice,
+            BigDecimal conversionPrice,
+            String status,
+            String advertisementType,
+            Instant startedAt,
+            Instant expiredAt,
+            String landingUrl,
+            SortedSet<String> categories
+    ) {
+        // 광고주 존재 확인 (없으면 AdvertiserNotFoundException)
+        advertiserReader.getById(advertiserId);
 
-        advertisementReader.validateNotExists(
-                request.advertiserId(),
-                request.advertisementName()
+        advertisementReader.validateNotExists(advertiserId, advertisementName);
+
+        AdvertisementInfo advertisementInfo = advertisementAppender.append(
+                advertiserId,
+                advertisementName,
+                budgetAmount,
+                impressionPrice,
+                conversionPrice,
+                status,
+                advertisementType,
+                startedAt,
+                expiredAt,
+                landingUrl,
+                categories
         );
 
-        Advertisement advertisement = Advertisement.create(
-                advertiser,
-                request.advertisementName(),
-                request.budgetAmount(),
-                request.impressionPrice(),
-                request.conversionPrice(),
-                request.status(),
-                request.advertisementType(),
-                request.startedAt(),
-                request.expiredAt(),
-                request.landingUrl()
-        );
+        log.info("advertisement registered. advertisementId={}, advertiserId={}, advertisementType={}, status={}, "
+                        + "budgetAmount={}, impressionPrice={}, conversionPrice={}, categories={}",
+                advertisementInfo.advertisementId(), advertisementInfo.advertiserId(),
+                advertisementInfo.advertisementType(), advertisementInfo.status(),
+                advertisementInfo.budgetAmount(), advertisementInfo.impressionPrice(),
+                advertisementInfo.conversionPrice(), advertisementInfo.categories());
 
-        Advertisement savedAdvertisement = advertisementAppender.append(advertisement);
-
-        return AdvertisementResponse.from(savedAdvertisement);
+        return AdvertisementResponseModel.from(advertisementInfo);
     }
 
     @Transactional(readOnly = true)
-    public AdvertisementDetailResponse getAdvertisement(Long advertisementId) {
-        Advertisement advertisement = advertisementReader.getAdvertisement(advertisementId);
+    public AdvertisementDetailResponseModel getAdvertisement(Long advertisementId) {
+        AdvertisementInfo advertisementInfo = advertisementReader.getAdvertisement(advertisementId);
 
-        return AdvertisementDetailResponse.from(advertisement);
+        AdvertiserInfo advertiserInfo = advertiserReader.getById(advertisementInfo.advertiserId());
+
+        List<CreativeInfo> creativeInfoList = creativeReader.getCreativeList(advertisementInfo.advertisementId());
+
+        return AdvertisementDetailResponseModel.from(advertisementInfo, advertiserInfo, creativeInfoList);
     }
 }

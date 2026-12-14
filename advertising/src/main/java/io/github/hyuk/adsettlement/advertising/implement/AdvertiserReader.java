@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.advertising.implement;
 
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserInfo;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateBusinessRegistrationNumberException;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
@@ -18,9 +19,10 @@ public class AdvertiserReader {
         }
     }
 
-    public Advertiser getById(Long advertiserId) {
-        return advertiserRepository.findById(advertiserId)
+    public AdvertiserInfo getById(Long advertiserId) {
+        Advertiser advertiser = advertiserRepository.findById(advertiserId)
                 .orElseThrow(() -> new AdvertiserNotFoundException("존재하지 않는 광고주입니다."));
-    }
 
+        return AdvertiserMapper.toInfo(advertiser);
+    }
 }

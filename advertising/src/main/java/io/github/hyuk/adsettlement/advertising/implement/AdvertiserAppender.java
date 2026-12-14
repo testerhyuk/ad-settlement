@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.advertising.implement;
 
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserInfo;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertiserRepository;
 import lombok.RequiredArgsConstructor;
@@ -10,7 +11,11 @@ import org.springframework.stereotype.Component;
 public class AdvertiserAppender {
     private final AdvertiserRepository advertiserRepository;
 
-    public Advertiser append(Advertiser advertiser) {
-        return advertiserRepository.save(advertiser);
+    public AdvertiserInfo append(String advertiserName, String businessRegistrationNumber) {
+        Advertiser advertiser = Advertiser.create(advertiserName, businessRegistrationNumber);
+
+        Advertiser savedAdvertiser = advertiserRepository.save(advertiser);
+
+        return AdvertiserMapper.toInfo(savedAdvertiser);
     }
 }

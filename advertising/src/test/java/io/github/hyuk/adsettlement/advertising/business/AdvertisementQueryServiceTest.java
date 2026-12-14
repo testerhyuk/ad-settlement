@@ -1,20 +1,14 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
 import io.github.hyuk.adsettlement.advertising.business.properties.PurchaseConversionLimitProperties;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
-import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
+import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,19 +16,20 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("광고 후보 조회 서비스 테스트")
+@DisplayName("광고 조회 서비스 테스트")
 class AdvertisementQueryServiceTest {
 
     private static final int PURCHASE_MAX_BILLING_COUNT = 5;
 
     @Mock
-    private AdvertisementRepository advertisementRepository;
+    private AdvertisementReader advertisementReader;
 
     private AdvertisementQueryService advertisementQueryService;
 
@@ -42,7 +37,7 @@ class AdvertisementQueryServiceTest {
     void setUp() {
         // 설정값 record는 목으로 주입할 수 없어 직접 생성해서 넘긴다
         advertisementQueryService = new AdvertisementQueryService(
-                advertisementRepository,
+                advertisementReader,
                 new PurchaseConversionLimitProperties(PURCHASE_MAX_BILLING_COUNT)
         );
     }
@@ -51,16 +46,13 @@ class AdvertisementQueryServiceTest {
     @DisplayName("광고 후보 조회 및 Business 모델 변환 성공")
     void findCandidatesSuccess() {
         // given
-        Advertisement advertisement = createAdvertisement();
-
-        when(advertisementRepository.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
-                .thenReturn(List.of(advertisement));
+        when(advertisementReader.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
+                .thenReturn(List.of(createAdvertisementInfo()));
 
         Instant before = Instant.now();
 
         // when
-        List<AdvertisementCandidate> result =
-                advertisementQueryService.findCandidates();
+        List<AdvertisementCandidate> result = advertisementQueryService.findCandidates();
 
         Instant after = Instant.now();
 
@@ -77,27 +69,14 @@ class AdvertisementQueryServiceTest {
         assertEquals(BigDecimal.valueOf(10_000), candidate.conversionPrice());
         assertEquals("ACTIVE", candidate.status());
         assertEquals("PURCHASE", candidate.advertisementType());
-        assertEquals(
-                Instant.parse("2026-11-28T09:00:00Z"),
-                candidate.createdAt()
-        );
-        assertEquals(
-                Instant.parse("2026-12-01T00:00:00Z"),
-                candidate.startedAt()
-        );
-        assertEquals(
-                Instant.parse("2026-12-31T23:59:59Z"),
-                candidate.expiredAt()
-        );
-        assertEquals(
-                "https://shop.example.com/products/10",
-                candidate.landingUrl()
-        );
+        assertEquals(Instant.parse("2026-11-28T09:00:00Z"), candidate.createdAt());
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), candidate.startedAt());
+        assertEquals(Instant.parse("2026-12-31T23:59:59Z"), candidate.expiredAt());
+        assertEquals("https://shop.example.com/products/10", candidate.landingUrl());
 
-        ArgumentCaptor<Instant> nowCaptor =
-                ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> nowCaptor = ArgumentCaptor.forClass(Instant.class);
 
-        verify(advertisementRepository).findCandidates(nowCaptor.capture(), eq(PURCHASE_MAX_BILLING_COUNT));
+        verify(advertisementReader).findCandidates(nowCaptor.capture(), eq(PURCHASE_MAX_BILLING_COUNT));
 
         assertFalse(nowCaptor.getValue().isBefore(before));
         assertFalse(nowCaptor.getValue().isAfter(after));
@@ -107,90 +86,59 @@ class AdvertisementQueryServiceTest {
     @DisplayName("광고 후보가 없으면 빈 목록을 반환")
     void findCandidatesEmpty() {
         // given
-        when(advertisementRepository.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
+        when(advertisementReader.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
                 .thenReturn(List.of());
 
         // when
-        List<AdvertisementCandidate> result =
-                advertisementQueryService.findCandidates();
+        List<AdvertisementCandidate> result = advertisementQueryService.findCandidates();
 
         // then
         assertNotNull(result);
         assertTrue(result.isEmpty());
-
-        verify(advertisementRepository).findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT));
     }
 
     @Test
-    @DisplayName("예산 복구 성공")
-    void restoreSuccess() {
+    @DisplayName("광고 ID로 광고주 ID 조회 성공")
+    void getAdvertiserIdByAdvertisementId() {
         // given
-        BigDecimal restoreAmount = new BigDecimal("250.000");
-
-        when(advertisementRepository.restoreBudget(10L, restoreAmount)).thenReturn(1);
+        when(advertisementReader.getAdvertisement(10L)).thenReturn(createAdvertisementInfo());
 
         // when
-        advertisementQueryService.restore(10L, restoreAmount);
+        Long advertiserId = advertisementQueryService.getAdvertiserIdByAdvertisementId(10L);
 
         // then
-        verify(advertisementRepository).restoreBudget(10L, restoreAmount);
-    }
-
-    @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {"0", "0.000", "-1"})
-    @DisplayName("복구 금액이 없거나 0 이하면 예외가 발생하고 예산을 바꾸지 않는다")
-    void restoreInvalidAmount(BigDecimal restoreAmount) {
-        // when & then
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> advertisementQueryService.restore(10L, restoreAmount)
-        );
-
-        verifyNoInteractions(advertisementRepository);
+        assertEquals(1L, advertiserId);
     }
 
     @Test
-    @DisplayName("존재하지 않는 광고의 예산을 복구하면 예외 발생")
-    void restoreNotFound() {
+    @DisplayName("존재하지 않는 광고로 광고주 ID를 조회하면 예외 발생")
+    void getAdvertiserIdByAdvertisementIdNotFound() {
         // given
-        when(advertisementRepository.restoreBudget(eq(999L), any(BigDecimal.class))).thenReturn(0);
+        when(advertisementReader.getAdvertisement(999L))
+                .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다. advertisementId=999"));
 
         // when & then
         assertThrows(
                 AdvertisementNotFoundException.class,
-                () -> advertisementQueryService.restore(999L, new BigDecimal("250"))
+                () -> advertisementQueryService.getAdvertiserIdByAdvertisementId(999L)
         );
     }
 
-    private Advertisement createAdvertisement() {
-        Advertiser advertiser = mock(Advertiser.class);
-        Advertisement advertisement = mock(Advertisement.class);
-
-        when(advertiser.getAdvertiserId()).thenReturn(1L);
-
-        when(advertisement.getAdvertisementId()).thenReturn(10L);
-        when(advertisement.getAdvertiser()).thenReturn(advertiser);
-        when(advertisement.getAdvertisementName()).thenReturn("테스트 광고");
-        when(advertisement.getBudgetAmount())
-                .thenReturn(BigDecimal.valueOf(1_000_000));
-        when(advertisement.getImpressionPrice())
-                .thenReturn(BigDecimal.valueOf(100));
-        when(advertisement.getConversionPrice())
-                .thenReturn(BigDecimal.valueOf(10_000));
-        when(advertisement.getStatus())
-                .thenReturn(AdvertisementStatus.ACTIVE);
-        when(advertisement.getAdvertisementType())
-                .thenReturn(AdvertisementType.PURCHASE);
-        when(advertisement.getCreatedAt())
-                .thenReturn(Instant.parse("2026-11-28T09:00:00Z"));
-        when(advertisement.getStartedAt())
-                .thenReturn(Instant.parse("2026-12-01T00:00:00Z"));
-        when(advertisement.getExpiredAt())
-                .thenReturn(Instant.parse("2026-12-31T23:59:59Z"));
-        when(advertisement.getLandingUrl())
-                .thenReturn("https://shop.example.com/products/10");
-
-        return advertisement;
+    private AdvertisementInfo createAdvertisementInfo() {
+        return new AdvertisementInfo(
+                10L,
+                1L,
+                "테스트 광고",
+                BigDecimal.valueOf(1_000_000),
+                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(10_000),
+                "ACTIVE",
+                "PURCHASE",
+                Instant.parse("2026-11-28T09:00:00Z"),
+                Instant.parse("2026-12-01T00:00:00Z"),
+                Instant.parse("2026-12-31T23:59:59Z"),
+                "https://shop.example.com/products/10",
+                new TreeSet<>()
+        );
     }
 }
