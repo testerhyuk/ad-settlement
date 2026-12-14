@@ -13,12 +13,12 @@ import java.util.List;
 
 @Repository
 public interface AdvertisementRepository extends JpaRepository<Advertisement, Long> {
-    boolean existsByAdvertiser_AdvertiserIdAndAdvertisementName(
+    boolean existsByAdvertiserIdAndAdvertisementName(
             Long advertiserId,
             String advertisementName
     );
 
-    List<Advertisement> findAllByAdvertiser_AdvertiserId(Long advertiserId);
+    List<Advertisement> findAllByAdvertiserId(Long advertiserId);
 
     /*
         1. 광고 상태 확인

@@ -1,17 +1,17 @@
 package io.github.hyuk.adsettlement.advertising.business;
 
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementDetailResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserInfo;
+import io.github.hyuk.adsettlement.advertising.business.model.CreativeInfo;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateAdvertisementNameException;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementAppender;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertiserReader;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
-import io.github.hyuk.adsettlement.advertising.persistence.Advertiser;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
-import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementDetailResponse;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementRequest;
-import io.github.hyuk.adsettlement.advertising.presentation.dto.AdvertisementResponse;
+import io.github.hyuk.adsettlement.advertising.implement.CreativeReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,9 +21,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,72 +42,55 @@ class AdvertisementServiceTest {
     private AdvertiserReader advertiserReader;
 
     @Mock
-    private Advertiser advertiser;
+    private CreativeReader creativeReader;
 
     @InjectMocks
     private AdvertisementService advertisementService;
+
+    private static final Instant CREATED_AT = Instant.parse("2026-11-28T09:00:00Z");
+    private static final Instant STARTED_AT = Instant.parse("2026-12-01T00:00:00Z");
+    private static final Instant EXPIRED_AT = Instant.parse("2026-12-31T23:59:59Z");
+    private static final SortedSet<String> CATEGORIES = new TreeSet<>(List.of("ALCOHOL", "DATING"));
 
     @Test
     @DisplayName("광고 등록 성공")
     void register() {
         // given
-        AdvertisementRequest request = new AdvertisementRequest(
-                1L,
-                "V",
-                BigDecimal.valueOf(1_000_000),
-                BigDecimal.valueOf(100),
-                BigDecimal.valueOf(10_000),
-                AdvertisementStatus.ACTIVE,
-                AdvertisementType.PURCHASE,
-                Instant.parse("2026-11-27T09:00:00Z"),
-                Instant.parse("2026-11-29T09:00:00Z"),
-                "https://shop.example.com/product"
-        );
-
-        when(advertiser.getAdvertiserId()).thenReturn(1L);
-        when(advertiserReader.getById(1L)).thenReturn(advertiser);
-        when(advertisementAppender.append(any(Advertisement.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(advertiserReader.getById(1L))
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
+        when(advertisementAppender.append(
+                1L, "V",
+                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
+                "ACTIVE", "PURCHASE", STARTED_AT, EXPIRED_AT,
+                "https://shop.example.com/product", CATEGORIES
+        )).thenReturn(createAdvertisementInfo(10L));
 
         // when
-        AdvertisementResponse response = advertisementService.register(request);
+        AdvertisementResponseModel response = registerAdvertisement(1L);
 
         // then
-        assertEquals("V", response.advertisementName());
+        assertEquals(10L, response.advertisementId());
         assertEquals(1L, response.advertiserId());
+        assertEquals("V", response.advertisementName());
         assertEquals(BigDecimal.valueOf(1_000_000), response.budgetAmount());
         assertEquals(BigDecimal.valueOf(100), response.impressionPrice());
         assertEquals(BigDecimal.valueOf(10_000), response.conversionPrice());
         assertEquals("ACTIVE", response.status());
         assertEquals("PURCHASE", response.advertisementType());
-        assertEquals(request.startedAt(), response.startedAt());
-        assertEquals(request.expiredAt(), response.expiredAt());
+        assertEquals(STARTED_AT, response.startedAt());
+        assertEquals(EXPIRED_AT, response.expiredAt());
         assertEquals("https://shop.example.com/product", response.landingUrl());
-        assertNotNull(response.createdAt());
+        assertEquals(CATEGORIES, response.categories());
 
         verify(advertisementReader).validateNotExists(1L, "V");
-        verify(advertisementAppender).append(any(Advertisement.class));
     }
 
     @Test
     @DisplayName("동일 광고주에게 이미 등록된 광고 이름으로 등록하면 예외 발생")
     void registerDuplicateAdvertisementName() {
         // given
-        AdvertisementRequest request = new AdvertisementRequest(
-                1L,
-                "V",
-                BigDecimal.valueOf(1_000_000),
-                BigDecimal.valueOf(100),
-                BigDecimal.valueOf(10_000),
-                AdvertisementStatus.ACTIVE,
-                AdvertisementType.PURCHASE,
-                Instant.parse("2026-11-27T09:00:00Z"),
-                Instant.parse("2026-11-29T09:00:00Z"),
-                "https://shop.example.com/product"
-        );
-
         when(advertiserReader.getById(1L))
-                .thenReturn(advertiser);
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
 
         doThrow(new DuplicateAdvertisementNameException("이미 등록된 광고입니다."))
                 .when(advertisementReader)
@@ -113,102 +99,81 @@ class AdvertisementServiceTest {
         // when & then
         assertThrows(
                 DuplicateAdvertisementNameException.class,
-                () -> advertisementService.register(request)
+                () -> registerAdvertisement(1L)
         );
 
-        verify(advertiserReader).getById(1L);
-        verify(advertisementReader).validateNotExists(1L, "V");
-
-        verify(advertisementAppender, never())
-                .append(any(Advertisement.class));
+        verifyNoInteractions(advertisementAppender);
     }
 
     @Test
     @DisplayName("존재하지 않는 광고주로 광고 등록 시 예외 발생")
     void registerWithNotFoundAdvertiser() {
         // given
-        AdvertisementRequest request = new AdvertisementRequest(
-                999L,
-                "V",
-                BigDecimal.valueOf(1_000_000),
-                BigDecimal.valueOf(100),
-                BigDecimal.valueOf(10_000),
-                AdvertisementStatus.ACTIVE,
-                AdvertisementType.PURCHASE,
-                Instant.parse("2026-11-27T09:00:00Z"),
-                Instant.parse("2026-11-29T09:00:00Z"),
-                "https://shop.example.com/product"
-        );
-
         when(advertiserReader.getById(999L))
-                .thenThrow(new IllegalArgumentException("존재하지 않는 광고주입니다."));
+                .thenThrow(new AdvertiserNotFoundException("존재하지 않는 광고주입니다."));
 
         // when & then
         assertThrows(
-                IllegalArgumentException.class,
-                () -> advertisementService.register(request)
+                AdvertiserNotFoundException.class,
+                () -> registerAdvertisement(999L)
         );
 
-        verify(advertiserReader).getById(999L);
-
-        verify(advertisementReader, never())
-                .validateNotExists(anyLong(), anyString());
-
-        verify(advertisementAppender, never())
-                .append(any(Advertisement.class));
+        verify(advertisementReader, never()).validateNotExists(anyLong(), anyString());
+        verifyNoInteractions(advertisementAppender);
     }
 
     @Test
-    @DisplayName("광고 단건 조회 성공")
+    @DisplayName("광고 단건 조회 시 광고주 이름과 소재 목록을 함께 반환")
     void getAdvertisement() {
         // given
-        Advertiser advertiser = mock(Advertiser.class);
-        Advertisement advertisement = mock(Advertisement.class);
-
-        Instant createdAt = Instant.parse("2026-11-28T09:00:00Z");
-        Instant startedAt = Instant.parse("2026-12-01T00:00:00Z");
-        Instant expiredAt = Instant.parse("2026-12-31T23:59:59Z");
-
-        when(advertiser.getAdvertiserId()).thenReturn(1L);
-        when(advertiser.getAdvertiserName()).thenReturn("A");
-
-        when(advertisement.getAdvertisementId()).thenReturn(10L);
-        when(advertisement.getAdvertiser()).thenReturn(advertiser);
-        when(advertisement.getAdvertisementName()).thenReturn("A 광고");
-        when(advertisement.getBudgetAmount()).thenReturn(BigDecimal.valueOf(1_000_000));
-        when(advertisement.getImpressionPrice()).thenReturn(BigDecimal.valueOf(1_000));
-        when(advertisement.getConversionPrice()).thenReturn(BigDecimal.valueOf(5_000));
-        when(advertisement.getStatus()).thenReturn(AdvertisementStatus.ACTIVE);
-        when(advertisement.getAdvertisementType()).thenReturn(AdvertisementType.PURCHASE);
-        when(advertisement.getCreatedAt()).thenReturn(createdAt);
-        when(advertisement.getStartedAt()).thenReturn(startedAt);
-        when(advertisement.getExpiredAt()).thenReturn(expiredAt);
-        when(advertisement.getLandingUrl())
-                .thenReturn("https://shop.example.com/product");
-
         when(advertisementReader.getAdvertisement(10L))
-                .thenReturn(advertisement);
+                .thenReturn(createAdvertisementInfo(10L));
+        when(advertiserReader.getById(1L))
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
+        when(creativeReader.getCreativeList(10L))
+                .thenReturn(List.of(
+                        new CreativeInfo(100L, 10L, "BANNER", "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png", CREATED_AT),
+                        new CreativeInfo(101L, 10L, "BANNER", "LEADERBOARD", "https://cdn.example.com/b.png", CREATED_AT)
+                ));
 
         // when
-        AdvertisementDetailResponse response =
-                advertisementService.getAdvertisement(10L);
+        AdvertisementDetailResponseModel response = advertisementService.getAdvertisement(10L);
 
         // then
         assertEquals(10L, response.advertisementId());
         assertEquals(1L, response.advertiserId());
         assertEquals("A", response.advertiserName());
-        assertEquals("A 광고", response.advertisementName());
+        assertEquals("V", response.advertisementName());
         assertEquals(BigDecimal.valueOf(1_000_000), response.budgetAmount());
-        assertEquals(BigDecimal.valueOf(1_000), response.impressionPrice());
-        assertEquals(BigDecimal.valueOf(5_000), response.conversionPrice());
         assertEquals("ACTIVE", response.status());
         assertEquals("PURCHASE", response.advertisementType());
-        assertEquals(createdAt, response.createdAt());
-        assertEquals(startedAt, response.startedAt());
-        assertEquals(expiredAt, response.expiredAt());
-        assertEquals("https://shop.example.com/product", response.landingUrl());
+        assertEquals(CREATED_AT, response.createdAt());
+        assertEquals(STARTED_AT, response.startedAt());
+        assertEquals(EXPIRED_AT, response.expiredAt());
+        assertEquals(CATEGORIES, response.categories());
 
-        verify(advertisementReader).getAdvertisement(10L);
+        assertEquals(2, response.creatives().size());
+        assertEquals(100L, response.creatives().get(0).creativeId());
+        assertEquals("MEDIUM_RECTANGLE", response.creatives().get(0).size());
+        assertEquals("LEADERBOARD", response.creatives().get(1).size());
+    }
+
+    @Test
+    @DisplayName("소재가 없는 광고는 빈 소재 목록 반환")
+    void getAdvertisementWithoutCreatives() {
+        // given
+        when(advertisementReader.getAdvertisement(10L))
+                .thenReturn(createAdvertisementInfo(10L));
+        when(advertiserReader.getById(1L))
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
+        when(creativeReader.getCreativeList(10L))
+                .thenReturn(List.of());
+
+        // when
+        AdvertisementDetailResponseModel response = advertisementService.getAdvertisement(10L);
+
+        // then
+        assertTrue(response.creatives().isEmpty());
     }
 
     @Test
@@ -216,7 +181,7 @@ class AdvertisementServiceTest {
     void getAdvertisementNotFound() {
         // given
         when(advertisementReader.getAdvertisement(999L))
-                .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다."));
+                .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다. advertisementId=999"));
 
         // when & then
         assertThrows(
@@ -224,6 +189,33 @@ class AdvertisementServiceTest {
                 () -> advertisementService.getAdvertisement(999L)
         );
 
-        verify(advertisementReader).getAdvertisement(999L);
+        verifyNoInteractions(creativeReader);
+    }
+
+    private AdvertisementResponseModel registerAdvertisement(Long advertiserId) {
+        return advertisementService.register(
+                advertiserId, "V",
+                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
+                "ACTIVE", "PURCHASE", STARTED_AT, EXPIRED_AT,
+                "https://shop.example.com/product", CATEGORIES
+        );
+    }
+
+    private AdvertisementInfo createAdvertisementInfo(Long advertisementId) {
+        return new AdvertisementInfo(
+                advertisementId,
+                1L,
+                "V",
+                BigDecimal.valueOf(1_000_000),
+                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(10_000),
+                "ACTIVE",
+                "PURCHASE",
+                CREATED_AT,
+                STARTED_AT,
+                EXPIRED_AT,
+                "https://shop.example.com/product",
+                CATEGORIES
+        );
     }
 }

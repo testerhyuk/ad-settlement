@@ -1,7 +1,5 @@
 package io.github.hyuk.adsettlement.advertising.business.model;
 
-import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -19,20 +17,20 @@ public record AdvertisementCandidate(
         Instant expiredAt,
         String landingUrl
 ) {
-    public static AdvertisementCandidate from(Advertisement advertisement) {
+    public static AdvertisementCandidate from(AdvertisementInfo advertisementInfo) {
         return new AdvertisementCandidate(
-                advertisement.getAdvertisementId(),
-                advertisement.getAdvertiser().getAdvertiserId(),
-                advertisement.getAdvertisementName(),
-                advertisement.getBudgetAmount(),
-                advertisement.getImpressionPrice(),
-                advertisement.getConversionPrice(),
-                advertisement.getStatus().name(),
-                advertisement.getAdvertisementType().name(),
-                advertisement.getCreatedAt(),
-                advertisement.getStartedAt(),
-                advertisement.getExpiredAt(),
-                advertisement.getLandingUrl()
+                advertisementInfo.advertisementId(),
+                advertisementInfo.advertiserId(),
+                advertisementInfo.advertisementName(),
+                advertisementInfo.budgetAmount(),
+                advertisementInfo.impressionPrice(),
+                advertisementInfo.conversionPrice(),
+                advertisementInfo.status(),
+                advertisementInfo.advertisementType(),
+                advertisementInfo.createdAt(),
+                advertisementInfo.startedAt(),
+                advertisementInfo.expiredAt(),
+                advertisementInfo.landingUrl()
         );
     }
 }
