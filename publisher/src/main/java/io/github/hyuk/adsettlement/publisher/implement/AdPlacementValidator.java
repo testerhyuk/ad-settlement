@@ -11,7 +11,10 @@ import org.springframework.stereotype.Component;
 public class AdPlacementValidator {
     public void validateOwnedBy(AdPlacementInfo adPlacement, Long publisherId) {
         if (!adPlacement.publisherId().equals(publisherId)) {
-            throw new AdPlacementPublisherMismatchException("해당 퍼블리셔에 속하지 않는 광고 지면입니다");
+            throw new AdPlacementPublisherMismatchException(
+                    "해당 퍼블리셔에 속하지 않는 광고 지면입니다. publisherId=" + publisherId
+                            + ", placementId=" + adPlacement.placementId()
+            );
         }
     }
 

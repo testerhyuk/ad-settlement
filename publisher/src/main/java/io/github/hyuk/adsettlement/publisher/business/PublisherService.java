@@ -6,12 +6,14 @@ import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherResponseModel;
 import io.github.hyuk.adsettlement.publisher.implement.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.SortedSet;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PublisherService {
@@ -45,6 +47,9 @@ public class PublisherService {
                 normalizedBlockedDomains
         );
 
+        log.info("publisher registered. publisherId={}, siteUrl={}, status={}",
+                publisherInfo.publisherId(), publisherInfo.siteUrl(), publisherInfo.status());
+
         return PublisherResponseModel.from(publisherInfo);
     }
 
@@ -70,12 +75,18 @@ public class PublisherService {
     public PublisherResponseModel updateStatus(Long publisherId, String status) {
         PublisherInfo publisherInfo = publisherUpdater.updateStatus(publisherId, status);
 
+        log.info("publisher status changed. publisherId={}, status={}",
+                publisherInfo.publisherId(), publisherInfo.status());
+
         return PublisherResponseModel.from(publisherInfo);
     }
 
     @Transactional
     public PublisherResponseModel updateBlockedCategories(Long publisherId, SortedSet<String> blockedCategories) {
         PublisherInfo publisherInfo = publisherUpdater.updateBlockedCategories(publisherId, blockedCategories);
+
+        log.info("publisher blocked categories changed. publisherId={}, blockedCategories={}",
+                publisherInfo.publisherId(), publisherInfo.blockedCategories());
 
         return PublisherResponseModel.from(publisherInfo);
     }
@@ -87,6 +98,9 @@ public class PublisherService {
         publisherValidator.validateBlockedDomains(normalizedBlockedDomains);
 
         PublisherInfo publisherInfo = publisherUpdater.updateBlockedDomains(publisherId, normalizedBlockedDomains);
+
+        log.info("publisher blocked domains changed. publisherId={}, blockedDomainCount={}",
+                publisherInfo.publisherId(), publisherInfo.blockedDomains().size());
 
         return PublisherResponseModel.from(publisherInfo);
     }

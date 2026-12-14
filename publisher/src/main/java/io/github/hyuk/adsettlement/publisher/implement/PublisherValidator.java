@@ -44,14 +44,17 @@ public class PublisherValidator {
     }
 
     public void validateOrigin(PublisherInfo publisherInfo, String origin) {
+        String message = "허용되지 않은 요청 출처입니다. publisherId=" + publisherInfo.publisherId()
+                + ", origin=" + origin;
+
         String requestHost = domainNormalizer.extractHost(origin)
-                .orElseThrow(() -> new OriginMismatchException("허용되지 않은 요청 출처입니다."));
+                .orElseThrow(() -> new OriginMismatchException(message));
 
         String siteHost = domainNormalizer.extractHost(publisherInfo.siteUrl())
-                .orElseThrow(() -> new OriginMismatchException("허용되지 않은 요청 출처입니다."));
+                .orElseThrow(() -> new OriginMismatchException(message));
 
         if (!requestHost.equals(siteHost)) {
-            throw new OriginMismatchException("허용되지 않은 요청 출처입니다.");
+            throw new OriginMismatchException(message);
         }
     }
 }

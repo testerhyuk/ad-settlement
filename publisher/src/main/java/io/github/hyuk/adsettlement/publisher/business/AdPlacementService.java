@@ -6,9 +6,11 @@ import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementResponseM
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
 import io.github.hyuk.adsettlement.publisher.implement.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdPlacementService {
@@ -28,6 +30,9 @@ public class AdPlacementService {
 
         AdPlacementInfo savedAdPlacementInfo = adPlacementAppender.append(publisherInfo, placementName, size);
 
+        log.info("ad placement registered. placementId={}, publisherId={}, size={}",
+                savedAdPlacementInfo.placementId(), savedAdPlacementInfo.publisherId(), savedAdPlacementInfo.size());
+
         return AdPlacementResponseModel.from(savedAdPlacementInfo);
     }
 
@@ -42,6 +47,9 @@ public class AdPlacementService {
     @Transactional
     public AdPlacementResponseModel updateStatus(Long adPlacementId, String status) {
         AdPlacementInfo updated = adPlacementUpdater.updateStatus(adPlacementId, status);
+
+        log.info("ad placement status changed. placementId={}, status={}",
+                updated.placementId(), updated.status());
 
         return AdPlacementResponseModel.from(updated);
     }
