@@ -1,27 +1,26 @@
 
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.model.AdClickInfo;
+import io.github.hyuk.adsettlement.adevent.business.model.AdClickResponseModel;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.exception.AdImpressionNotFoundException;
 import io.github.hyuk.adsettlement.adevent.exception.IdempotencyKeyConflictException;
 import io.github.hyuk.adsettlement.adevent.implement.AdClickAppender;
 import io.github.hyuk.adsettlement.adevent.implement.AdClickReader;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
-import io.github.hyuk.adsettlement.adevent.persistence.AdClick;
-import io.github.hyuk.adsettlement.adevent.presentation.dto.AdClickResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -72,34 +71,27 @@ class AdClickServiceTest {
         UUID idempotencyKey = UUID.randomUUID();
         String landingUrl = "https://advertiser.com/product";
 
+        AdClickInfo savedAdClick =
+                new AdClickInfo(UUID.randomUUID(), impressionId, Instant.now());
+
         when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenReturn(adSelectionId);
 
         when(adSelectionQueryPort.getLandingUrl(adSelectionId))
                 .thenReturn(landingUrl);
 
-        when(adClickAppender.append(any(AdClick.class)))
-                .thenReturn(true);
-
-        ArgumentCaptor<AdClick> captor =
-                ArgumentCaptor.forClass(AdClick.class);
+        when(adClickAppender.appendIfAbsent(impressionId, idempotencyKey))
+                .thenReturn(Optional.of(savedAdClick));
 
         // when
-        AdClickResponse result =
+        AdClickResponseModel result =
                 adClickService.saveClick(impressionId, idempotencyKey);
 
         // then
-        verify(adClickAppender).append(captor.capture());
-
-        AdClick savedAdClick = captor.getValue();
-
-        assertNotNull(result.clickId());
-        assertEquals(savedAdClick.getClickId(), result.clickId());
+        assertEquals(savedAdClick.clickId(), result.clickId());
         assertEquals(landingUrl, result.landingUrl());
 
-        assertEquals(impressionId, savedAdClick.getImpressionId());
-        assertEquals(idempotencyKey, savedAdClick.getIdempotencyKey());
-        assertNotNull(savedAdClick.getReceivedAt());
+        verify(adClickAppender).appendIfAbsent(impressionId, idempotencyKey);
 
         verifyNoInteractions(adClickReader);
     }
@@ -112,8 +104,8 @@ class AdClickServiceTest {
         UUID idempotencyKey = UUID.randomUUID();
         String landingUrl = "https://advertiser.com/product";
 
-        AdClick existingAdClick =
-                AdClick.create(impressionId, idempotencyKey);
+        AdClickInfo existingAdClick =
+                new AdClickInfo(UUID.randomUUID(), impressionId, Instant.now());
 
         when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenReturn(adSelectionId);
@@ -121,21 +113,21 @@ class AdClickServiceTest {
         when(adSelectionQueryPort.getLandingUrl(adSelectionId))
                 .thenReturn(landingUrl);
 
-        when(adClickAppender.append(any(AdClick.class)))
-                .thenReturn(false);
+        when(adClickAppender.appendIfAbsent(impressionId, idempotencyKey))
+                .thenReturn(Optional.empty());
 
         when(adClickReader.findByIdempotencyKey(idempotencyKey))
                 .thenReturn(existingAdClick);
 
         // when
-        AdClickResponse result =
+        AdClickResponseModel result =
                 adClickService.saveClick(impressionId, idempotencyKey);
 
         // then
-        assertEquals(existingAdClick.getClickId(), result.clickId());
+        assertEquals(existingAdClick.clickId(), result.clickId());
         assertEquals(landingUrl, result.landingUrl());
 
-        verify(adClickAppender).append(any(AdClick.class));
+        verify(adClickAppender).appendIfAbsent(impressionId, idempotencyKey);
         verify(adClickReader).findByIdempotencyKey(idempotencyKey);
     }
 
@@ -148,8 +140,8 @@ class AdClickServiceTest {
         UUID idempotencyKey = UUID.randomUUID();
         String landingUrl = "https://advertiser.com/product";
 
-        AdClick existingAdClick =
-                AdClick.create(anotherImpressionId, idempotencyKey);
+        AdClickInfo existingAdClick =
+                new AdClickInfo(UUID.randomUUID(), anotherImpressionId, Instant.now());
 
         when(adImpressionReader.getAdSelectionIdByImpressionId(impressionId))
                 .thenReturn(adSelectionId);
@@ -157,8 +149,8 @@ class AdClickServiceTest {
         when(adSelectionQueryPort.getLandingUrl(adSelectionId))
                 .thenReturn(landingUrl);
 
-        when(adClickAppender.append(any(AdClick.class)))
-                .thenReturn(false);
+        when(adClickAppender.appendIfAbsent(impressionId, idempotencyKey))
+                .thenReturn(Optional.empty());
 
         when(adClickReader.findByIdempotencyKey(idempotencyKey))
                 .thenReturn(existingAdClick);
@@ -169,7 +161,7 @@ class AdClickServiceTest {
                 () -> adClickService.saveClick(impressionId, idempotencyKey)
         );
 
-        verify(adClickAppender).append(any(AdClick.class));
+        verify(adClickAppender).appendIfAbsent(impressionId, idempotencyKey);
         verify(adClickReader).findByIdempotencyKey(idempotencyKey);
     }
 }

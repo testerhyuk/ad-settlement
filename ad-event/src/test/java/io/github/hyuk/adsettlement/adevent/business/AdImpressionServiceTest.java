@@ -2,11 +2,11 @@
 package io.github.hyuk.adsettlement.adevent.business;
 
 import io.github.hyuk.adsettlement.adevent.business.event.ImpressionCollectedEvent;
+import io.github.hyuk.adsettlement.adevent.business.model.AdImpressionInfo;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.exception.AdSelectionNotFoundException;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionAppender;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
-import io.github.hyuk.adsettlement.adevent.persistence.AdImpression;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,6 +14,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,7 +54,7 @@ class AdImpressionServiceTest {
                 () -> adImpressionService.saveImpression(adSelectionId)
         );
 
-        verify(adImpressionAppender, never()).appendIfAbsent(any(AdImpression.class));
+        verify(adImpressionAppender, never()).appendIfAbsent(any(UUID.class));
 
         // 선정되지 않은 광고는 과금 이벤트를 발행하지 않는다
         verifyNoInteractions(eventPublisher);
@@ -64,25 +66,22 @@ class AdImpressionServiceTest {
         // given
         UUID adSelectionId = UUID.randomUUID();
 
+        AdImpressionInfo savedImpression =
+                new AdImpressionInfo(UUID.randomUUID(), adSelectionId, Instant.now());
+
         when(adSelectionQueryPort.existsByAdSelectionId(adSelectionId))
                 .thenReturn(true);
 
-        when(adImpressionAppender.appendIfAbsent(any(AdImpression.class)))
-                .thenReturn(true);
-
-        org.mockito.ArgumentCaptor<AdImpression> captor =
-                org.mockito.ArgumentCaptor.forClass(AdImpression.class);
+        when(adImpressionAppender.appendIfAbsent(adSelectionId))
+                .thenReturn(Optional.of(savedImpression));
 
         // when
         UUID result = adImpressionService.saveImpression(adSelectionId);
 
         // then
-        verify(adImpressionAppender).appendIfAbsent(captor.capture());
+        assertEquals(savedImpression.impressionId(), result);
 
-        AdImpression savedImpression = captor.getValue();
-
-        assertEquals(adSelectionId, savedImpression.getAdSelectionId());
-        assertEquals(savedImpression.getImpressionId(), result);
+        verify(adImpressionAppender).appendIfAbsent(adSelectionId);
 
         verifyNoInteractions(adImpressionReader);
 
@@ -105,8 +104,8 @@ class AdImpressionServiceTest {
         when(adSelectionQueryPort.existsByAdSelectionId(adSelectionId))
                 .thenReturn(true);
 
-        when(adImpressionAppender.appendIfAbsent(any(AdImpression.class)))
-                .thenReturn(false);
+        when(adImpressionAppender.appendIfAbsent(adSelectionId))
+                .thenReturn(Optional.empty());
 
         when(adImpressionReader.findExistingImpressionId(adSelectionId))
                 .thenReturn(existingImpressionId);
@@ -117,7 +116,7 @@ class AdImpressionServiceTest {
         // then
         assertEquals(existingImpressionId, result);
 
-        verify(adImpressionAppender).appendIfAbsent(any(AdImpression.class));
+        verify(adImpressionAppender).appendIfAbsent(adSelectionId);
         verify(adImpressionReader).findExistingImpressionId(adSelectionId);
 
         // 이미 노출된 광고는 이벤트를 다시 발행하지 않는다 (중복 과금 방지)

@@ -37,7 +37,11 @@ class AdConversionControllerTest {
 
         UUID conversionId = UUID.randomUUID();
 
-        when(adConversionService.saveConversion(request))
+        when(adConversionService.saveConversion(
+                request.clickId(),
+                request.externalConversionId(),
+                request.occurredAt()
+        ))
                 .thenReturn(conversionId);
 
         // when & then
@@ -56,7 +60,11 @@ class AdConversionControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(content().string("\"" + conversionId + "\""));
 
-        verify(adConversionService).saveConversion(request);
+        verify(adConversionService).saveConversion(
+                request.clickId(),
+                request.externalConversionId(),
+                request.occurredAt()
+        );
     }
 
     @Test

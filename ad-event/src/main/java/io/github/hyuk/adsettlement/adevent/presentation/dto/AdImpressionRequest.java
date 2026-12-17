@@ -1,11 +1,11 @@
 package io.github.hyuk.adsettlement.adevent.presentation.dto;
 
-import jakarta.annotation.Nonnull;
+import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
 public record AdImpressionRequest(
-        @Nonnull
+        @NotNull
         UUID adSelectionId
 ) {
 }

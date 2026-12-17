@@ -4,7 +4,6 @@ package io.github.hyuk.adsettlement.adevent.business;
 import io.github.hyuk.adsettlement.adevent.business.event.ConversionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
-import io.github.hyuk.adsettlement.adevent.presentation.dto.AdConversionRequest;
 import io.github.hyuk.adsettlement.adevent.support.AdEventTestApplicationConfig;
 import io.github.hyuk.adsettlement.adevent.support.ConversionEventRecorder;
 import io.github.hyuk.adsettlement.adevent.support.PostgresTestContainerConfig;
@@ -151,12 +150,6 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
                 idempotencyKey
         );
 
-        AdConversionRequest request = new AdConversionRequest(
-                clickId,
-                externalConversionId,
-                occurredAt
-        );
-
         when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
                 .thenReturn(advertisementId);
 
@@ -185,7 +178,11 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
                             );
                         }
 
-                        return adConversionService.saveConversion(request);
+                        return adConversionService.saveConversion(
+                                clickId,
+                                externalConversionId,
+                                occurredAt
+                        );
                     }));
                 }
 

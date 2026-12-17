@@ -2,7 +2,7 @@
 package io.github.hyuk.adsettlement.adevent.presentation;
 
 import io.github.hyuk.adsettlement.adevent.business.AdClickService;
-import io.github.hyuk.adsettlement.adevent.presentation.dto.AdClickResponse;
+import io.github.hyuk.adsettlement.adevent.business.model.AdClickResponseModel;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -36,7 +36,7 @@ class AdClickControllerTest {
         String landingUrl = "https://advertiser.com/product";
 
         when(adClickService.saveClick(impressionId, idempotencyKey))
-                .thenReturn(AdClickResponse.from(clickId, landingUrl));
+                .thenReturn(new AdClickResponseModel(clickId, landingUrl));
 
         // when & then
         mockMvc.perform(post("/api/v1/ad-events/clicks")

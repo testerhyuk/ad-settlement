@@ -1,25 +1,19 @@
 package io.github.hyuk.adsettlement.adevent.business;
 
 import io.github.hyuk.adsettlement.adevent.business.event.ConversionCollectedEvent;
+import io.github.hyuk.adsettlement.adevent.business.model.AdClickInfo;
+import io.github.hyuk.adsettlement.adevent.business.model.AdConversionInfo;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
-import io.github.hyuk.adsettlement.adevent.exception.ConversionPeriodExpiredException;
 import io.github.hyuk.adsettlement.adevent.exception.ExternalConversionIdConflictException;
-import io.github.hyuk.adsettlement.adevent.exception.InvalidConversionTimeException;
-import io.github.hyuk.adsettlement.adevent.implement.AdClickReader;
-import io.github.hyuk.adsettlement.adevent.implement.AdConversionAppender;
-import io.github.hyuk.adsettlement.adevent.implement.AdConversionReader;
-import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
-import io.github.hyuk.adsettlement.adevent.persistence.AdClick;
-import io.github.hyuk.adsettlement.adevent.persistence.AdConversion;
-import io.github.hyuk.adsettlement.adevent.presentation.dto.AdConversionRequest;
+import io.github.hyuk.adsettlement.adevent.implement.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -32,14 +26,19 @@ public class AdConversionService {
     private final AdConversionAppender adConversionAppender;
     private final AdConversionReader adConversionReader;
     private final ApplicationEventPublisher eventPublisher;
+    private final AdConversionValidator adConversionValidator;
 
     @Transactional
-    public UUID saveConversion(AdConversionRequest request) {
+    public UUID saveConversion(
+            UUID clickId,
+            String externalConversionId,
+            Instant occurredAt
+    ) {
         // clickId 존재 여부 검증 및 adClick 정보 추출
-        AdClick adClick = adClickReader.findByClickId(request.clickId());
+        AdClickInfo adClick = adClickReader.findByClickId(clickId);
 
         // impressionId 존재 여부 검증 및 adSelectionId 추출
-        UUID adSelectionId = adImpressionReader.getAdSelectionIdByImpressionId(adClick.getImpressionId());
+        UUID adSelectionId = adImpressionReader.getAdSelectionIdByImpressionId(adClick.impressionId());
 
         // adSelectionId 존재 여부 검증 및 advertisementId 추출
         Long advertisementId = adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId);
@@ -50,52 +49,46 @@ public class AdConversionService {
         // TODO: 광고주 인증 기능 추가 후 광고주 일치 여부 검증
 
         // 클릭 이후에 전환이 발생했는지 검증
-        Instant clickedAt = adClick.getReceivedAt();
-        Instant occurredAt = request.occurredAt();
+        Instant clickedAt = adClick.receivedAt();
 
-        if (!occurredAt.isAfter(clickedAt)) {
-            throw new InvalidConversionTimeException("전환 발생 시각은 클릭 시각보다 늦어야 합니다.");
-        }
+        adConversionValidator.validateOccurredAfterClick(clickedAt, occurredAt);
 
         // 클릭 이후 7일 이내에 전환됐는지 검증
-        if (occurredAt.isAfter(clickedAt.plus(Duration.ofDays(7)))) {
-            throw new ConversionPeriodExpiredException("전환 인정 기간인 7일이 초과되었습니다.");
-        }
+        adConversionValidator.validateWithinConversionPeriod(clickedAt, occurredAt);
 
         // 원자적 INSERT
-        AdConversion adConversion = AdConversion.create(
-                adClick.getClickId(),
+        Optional<AdConversionInfo> insertedAdConversion = adConversionAppender.appendIfAbsent(
+                clickId,
                 advertiserId,
-                request.externalConversionId(),
+                externalConversionId,
                 occurredAt
         );
 
-        boolean inserted = adConversionAppender.appendIfAbsent(adConversion);
+        // 전환 저장 시 전환 과금 이벤트 발행
+        if (insertedAdConversion.isPresent()) {
+            eventPublisher.publishEvent(
+                    new ConversionCollectedEvent(
+                            adClick.impressionId(),
+                            insertedAdConversion.get().conversionId()
+                    )
+            );
 
-        // 중복이라면 기존 conversionId 반환
-        if (!inserted) {
-            AdConversion existingAdConversion =
-                    adConversionReader.findByAdvertiserIdAndExternalConversionId(
-                            advertiserId,
-                            request.externalConversionId()
-                    );
-
-            // 동일한 전환 ID를 다른 클릭에 사용하는 경우
-            if (!existingAdConversion.getClickId().equals(adClick.getClickId())) {
-                throw new ExternalConversionIdConflictException(
-                        "동일한 전환 ID로 다른 광고 클릭의 전환이 전달되었습니다."
-                );
-            }
-
-            return existingAdConversion.getConversionId();
+            return insertedAdConversion.get().conversionId();
         }
 
-        // 전환 과금 이벤트 발행
-        eventPublisher.publishEvent(new ConversionCollectedEvent(
-                adClick.getImpressionId(),
-                adConversion.getConversionId()
-        ));
+        // 중복이라면 기존 conversionId 반환
+        AdConversionInfo existingAdConversion = adConversionReader.findByAdvertiserIdAndExternalConversionId(
+                advertiserId,
+                externalConversionId
+        );
 
-        return adConversion.getConversionId();
+        if (!existingAdConversion.clickId().equals(adClick.clickId())) {
+            throw new ExternalConversionIdConflictException(
+                    "동일한 전환 ID로 다른 광고 클릭의 전환이 전달되었습니다. clickId: "
+                    + adClick.clickId()
+            );
+        }
+
+        return existingAdConversion.conversionId();
     }
 }

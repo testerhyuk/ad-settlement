@@ -19,7 +19,11 @@ public class AdConversionController {
 
     @PostMapping("/api/v1/ad-events/conversions")
     public ResponseEntity<UUID> saveConversion(@RequestBody @Valid AdConversionRequest request) {
-        UUID responseConversionId = adConversionService.saveConversion(request);
+        UUID responseConversionId = adConversionService.saveConversion(
+                request.clickId(),
+                request.externalConversionId(),
+                request.occurredAt()
+        );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(responseConversionId);
     }
