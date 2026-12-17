@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.Optional;
+import java.time.Instant;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -72,8 +75,8 @@ class AdImpressionConcurrencyTest extends PostgresTestContainerConfig {
                 adSelectionId
         );
 
-        when(adSelectionQueryPort.existsByAdSelectionId(adSelectionId))
-                .thenReturn(true);
+        when(adSelectionQueryPort.findExpiresAt(adSelectionId))
+                .thenReturn(Optional.of(Instant.now().plus(Duration.ofHours(1))));
 
         int requestCount = 10;
 

@@ -5,17 +5,14 @@ import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 public class AdEventAdSelectionQueryAdapter implements AdSelectionQueryPort {
     private final AdSelectionQueryService adSelectionQueryService;
-
-    @Override
-    public boolean existsByAdSelectionId(UUID adSelectionId) {
-        return adSelectionQueryService.existsByAdSelectionId(adSelectionId);
-    }
 
     @Override
     public String getLandingUrl(UUID adSelectionId) {
@@ -25,5 +22,10 @@ public class AdEventAdSelectionQueryAdapter implements AdSelectionQueryPort {
     @Override
     public Long getAdvertisementIdByAdSelectionId(UUID adSelectionId) {
         return adSelectionQueryService.getAdvertisementIdByAdSelectionId(adSelectionId);
+    }
+
+    @Override
+    public Optional<Instant> findExpiresAt(UUID adSelectionId) {
+        return adSelectionQueryService.findExpiresAt(adSelectionId);
     }
 }

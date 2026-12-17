@@ -181,7 +181,8 @@ class AdConversionConcurrencyTest extends PostgresTestContainerConfig {
                         return adConversionService.saveConversion(
                                 clickId,
                                 externalConversionId,
-                                occurredAt
+                                occurredAt,
+                                advertiserId
                         );
                     }));
                 }

@@ -5,6 +5,7 @@ import io.github.hyuk.adsettlement.adevent.business.model.AdClickInfo;
 import io.github.hyuk.adsettlement.adevent.business.model.AdConversionInfo;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.adevent.business.port.AdvertisementQueryPort;
+import io.github.hyuk.adsettlement.adevent.exception.AdvertiserMismatchException;
 import io.github.hyuk.adsettlement.adevent.exception.ClickIdNotFoundException;
 import io.github.hyuk.adsettlement.adevent.exception.ConversionPeriodExpiredException;
 import io.github.hyuk.adsettlement.adevent.exception.ExternalConversionIdConflictException;
@@ -33,6 +34,9 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AdConversionServiceTest {
+    // 7일, 8일 뒤의 전환도 미래 시각이 되지 않도록 클릭을 충분히 과거로 둔다
+    private static final Instant CLICKED_AT = Instant.now().minus(Duration.ofDays(10));
+
     @Mock
     private AdClickReader adClickReader;
 
@@ -72,7 +76,7 @@ class AdConversionServiceTest {
         AdClickInfo adClick = new AdClickInfo(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                Instant.now()
+                CLICKED_AT
         );
 
         UUID clickId = adClick.clickId();
@@ -108,7 +112,7 @@ class AdConversionServiceTest {
         )).thenReturn(Optional.of(savedAdConversion));
 
         // when
-        UUID conversionId = adConversionService.saveConversion(clickId, externalConversionId, occurredAt);
+        UUID conversionId = adConversionService.saveConversion(clickId, externalConversionId, occurredAt, advertiserId);
 
         // then
         assertEquals(savedAdConversion.conversionId(), conversionId);
@@ -145,7 +149,7 @@ class AdConversionServiceTest {
         // then
         assertThrows(
                 ClickIdNotFoundException.class,
-                () -> adConversionService.saveConversion(clickId, "ORDER-001", occurredAt)
+                () -> adConversionService.saveConversion(clickId, "ORDER-001", occurredAt, 1L)
         );
 
         verify(adClickReader).findByClickId(clickId);
@@ -170,7 +174,7 @@ class AdConversionServiceTest {
         AdClickInfo adClick = new AdClickInfo(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                Instant.now()
+                CLICKED_AT
         );
 
         UUID clickId = adClick.clickId();
@@ -192,7 +196,7 @@ class AdConversionServiceTest {
         // when & then
         assertThrows(
                 InvalidConversionTimeException.class,
-                () -> adConversionService.saveConversion(clickId, "ORDER-001", occurredAt)
+                () -> adConversionService.saveConversion(clickId, "ORDER-001", occurredAt, advertiserId)
         );
 
         verifyNoMoreInteractions(
@@ -212,7 +216,7 @@ class AdConversionServiceTest {
         AdClickInfo adClick = new AdClickInfo(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                Instant.now()
+                CLICKED_AT
         );
 
         UUID clickId = adClick.clickId();
@@ -234,7 +238,7 @@ class AdConversionServiceTest {
         // when & then
         assertThrows(
                 ConversionPeriodExpiredException.class,
-                () -> adConversionService.saveConversion(clickId, "ORDER-001", occurredAt)
+                () -> adConversionService.saveConversion(clickId, "ORDER-001", occurredAt, advertiserId)
         );
 
         verifyNoInteractions(
@@ -255,7 +259,7 @@ class AdConversionServiceTest {
         AdClickInfo adClick = new AdClickInfo(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                Instant.now()
+                CLICKED_AT
         );
 
         UUID clickId = adClick.clickId();
@@ -291,7 +295,7 @@ class AdConversionServiceTest {
         )).thenReturn(Optional.of(savedAdConversion));
 
         // when
-        UUID conversionId = adConversionService.saveConversion(clickId, externalConversionId, occurredAt);
+        UUID conversionId = adConversionService.saveConversion(clickId, externalConversionId, occurredAt, advertiserId);
 
         // then
         assertEquals(savedAdConversion.conversionId(), conversionId);
@@ -326,7 +330,7 @@ class AdConversionServiceTest {
         AdClickInfo adClick = new AdClickInfo(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                Instant.now()
+                CLICKED_AT
         );
 
         UUID clickId = adClick.clickId();
@@ -367,7 +371,7 @@ class AdConversionServiceTest {
         )).thenReturn(adConversion);
 
         // when
-        UUID conversionId = adConversionService.saveConversion(clickId, externalConversionId, occurredAt);
+        UUID conversionId = adConversionService.saveConversion(clickId, externalConversionId, occurredAt, advertiserId);
 
         // then
 
@@ -401,7 +405,7 @@ class AdConversionServiceTest {
         AdClickInfo adClick = new AdClickInfo(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                Instant.now()
+                CLICKED_AT
         );
 
         UUID clickId = adClick.clickId();
@@ -444,9 +448,92 @@ class AdConversionServiceTest {
         // when & then
         assertThrows(
                 ExternalConversionIdConflictException.class,
-                () -> adConversionService.saveConversion(clickId, externalConversionId, occurredAt)
+                () -> adConversionService.saveConversion(clickId, externalConversionId, occurredAt, advertiserId)
         );
 
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void 광고의_광고주가_아니면_AdvertiserMismatchException_발생() {
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+
+        AdClickInfo adClick = new AdClickInfo(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                CLICKED_AT
+        );
+
+        when(adClickReader.findByClickId(adClick.clickId())).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.impressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
+
+        Long anotherAdvertiserId = 2L;
+        Instant occurredAt = CLICKED_AT.plus(Duration.ofMinutes(5));
+
+        // when & then
+        assertThrows(
+                AdvertiserMismatchException.class,
+                () -> adConversionService.saveConversion(
+                        adClick.clickId(), "ORDER-001", occurredAt, anotherAdvertiserId
+                )
+        );
+
+        verifyNoInteractions(
+                adConversionAppender,
+                adConversionReader,
+                eventPublisher
+        );
+    }
+
+    @Test
+    void 미래_시각의_전환이면_InvalidConversionTimeException_발생() {
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+        Long advertisementId = 1L;
+        Long advertiserId = 1L;
+
+        AdClickInfo adClick = new AdClickInfo(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                CLICKED_AT
+        );
+
+        when(adClickReader.findByClickId(adClick.clickId())).thenReturn(adClick);
+
+        when(adImpressionReader.getAdSelectionIdByImpressionId(adClick.impressionId()))
+                .thenReturn(adSelectionId);
+
+        when(adSelectionQueryPort.getAdvertisementIdByAdSelectionId(adSelectionId))
+                .thenReturn(advertisementId);
+
+        when(advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId))
+                .thenReturn(advertiserId);
+
+        Instant occurredAt = Instant.now().plus(Duration.ofMinutes(10));
+
+        // when & then
+        assertThrows(
+                InvalidConversionTimeException.class,
+                () -> adConversionService.saveConversion(
+                        adClick.clickId(), "ORDER-001", occurredAt, advertiserId
+                )
+        );
+
+        verifyNoInteractions(
+                adConversionAppender,
+                adConversionReader,
+                eventPublisher
+        );
     }
 }

@@ -21,7 +21,9 @@ public class AdConversionReader {
                         externalConversionId
                 )
                 .orElseThrow(() -> new IllegalStateException(
-                        "중복 전환으로 판단했으나 기존 전환 정보를 조회할 수 없습니다."
+                        "중복 전환으로 판단했으나 기존 전환 정보를 조회할 수 없습니다. "
+                        + "advertiserId: " + advertiserId
+                        + ", externalConversionId: " + externalConversionId
                 ));
 
         return AdConversionMapper.toInfo(adConversion);

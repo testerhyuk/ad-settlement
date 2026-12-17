@@ -4,6 +4,7 @@ package io.github.hyuk.adsettlement.adevent.business;
 import io.github.hyuk.adsettlement.adevent.business.event.ImpressionCollectedEvent;
 import io.github.hyuk.adsettlement.adevent.business.model.AdImpressionInfo;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
+import io.github.hyuk.adsettlement.adevent.exception.AdSelectionExpiredException;
 import io.github.hyuk.adsettlement.adevent.exception.AdSelectionNotFoundException;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionAppender;
 import io.github.hyuk.adsettlement.adevent.implement.AdImpressionReader;
@@ -14,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,8 +47,8 @@ class AdImpressionServiceTest {
         // given
         UUID adSelectionId = UUID.randomUUID();
 
-        when(adSelectionQueryPort.existsByAdSelectionId(adSelectionId))
-                .thenReturn(false);
+        when(adSelectionQueryPort.findExpiresAt(adSelectionId))
+                .thenReturn(Optional.empty());
 
         // when & then
         assertThrows(
@@ -69,8 +71,8 @@ class AdImpressionServiceTest {
         AdImpressionInfo savedImpression =
                 new AdImpressionInfo(UUID.randomUUID(), adSelectionId, Instant.now());
 
-        when(adSelectionQueryPort.existsByAdSelectionId(adSelectionId))
-                .thenReturn(true);
+        when(adSelectionQueryPort.findExpiresAt(adSelectionId))
+                .thenReturn(Optional.of(Instant.now().plus(Duration.ofHours(1))));
 
         when(adImpressionAppender.appendIfAbsent(adSelectionId))
                 .thenReturn(Optional.of(savedImpression));
@@ -101,8 +103,8 @@ class AdImpressionServiceTest {
         UUID adSelectionId = UUID.randomUUID();
         UUID existingImpressionId = UUID.randomUUID();
 
-        when(adSelectionQueryPort.existsByAdSelectionId(adSelectionId))
-                .thenReturn(true);
+        when(adSelectionQueryPort.findExpiresAt(adSelectionId))
+                .thenReturn(Optional.of(Instant.now().plus(Duration.ofHours(1))));
 
         when(adImpressionAppender.appendIfAbsent(adSelectionId))
                 .thenReturn(Optional.empty());
@@ -121,5 +123,23 @@ class AdImpressionServiceTest {
 
         // 이미 노출된 광고는 이벤트를 다시 발행하지 않는다 (중복 과금 방지)
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void 유효_시간이_지난_광고라면_예외가_발생한다() {
+        // given
+        UUID adSelectionId = UUID.randomUUID();
+
+        when(adSelectionQueryPort.findExpiresAt(adSelectionId))
+                .thenReturn(Optional.of(Instant.now().minusSeconds(1)));
+
+        // when & then
+        assertThrows(
+                AdSelectionExpiredException.class,
+                () -> adImpressionService.saveImpression(adSelectionId)
+        );
+
+        // 저장도, 과금 이벤트 발행도 하지 않는다
+        verifyNoInteractions(adImpressionAppender, adImpressionReader, eventPublisher);
     }
 }

@@ -13,8 +13,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdClickController.class)
@@ -127,5 +129,16 @@ class AdClickControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(adClickService);
+    }
+
+    @Test
+    void 다른_출처의_브라우저_요청을_허용한다() throws Exception {
+        // 브라우저가 POST 전에 보내는 OPTIONS 요청
+        mockMvc.perform(options("/api/v1/ad-events/clicks")
+                        .header("Origin", "https://publisher.example")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Content-Type, Idempotency-Key"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "*"));
     }
 }

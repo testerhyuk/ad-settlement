@@ -32,7 +32,8 @@ public class AdConversionService {
     public UUID saveConversion(
             UUID clickId,
             String externalConversionId,
-            Instant occurredAt
+            Instant occurredAt,
+            Long xAdvertiserId
     ) {
         // clickId 존재 여부 검증 및 adClick 정보 추출
         AdClickInfo adClick = adClickReader.findByClickId(clickId);
@@ -46,12 +47,15 @@ public class AdConversionService {
         // advertisement 존재 여부 검증 및 advertiserId 추출
         Long advertiserId = advertisementQueryPort.getAdvertiserIdByAdvertisementId(advertisementId);
 
-        // TODO: 광고주 인증 기능 추가 후 광고주 일치 여부 검증
+        // 광고주 일치 여부 검증
+        adConversionValidator.validateAdvertiser(advertiserId, xAdvertiserId, clickId);
 
         // 클릭 이후에 전환이 발생했는지 검증
         Instant clickedAt = adClick.receivedAt();
 
         adConversionValidator.validateOccurredAfterClick(clickedAt, occurredAt);
+
+        adConversionValidator.validateNotInFuture(occurredAt);
 
         // 클릭 이후 7일 이내에 전환됐는지 검증
         adConversionValidator.validateWithinConversionPeriod(clickedAt, occurredAt);
