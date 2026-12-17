@@ -1,8 +1,8 @@
 
 package io.github.hyuk.adsettlement.adevent.business;
 
+import io.github.hyuk.adsettlement.adevent.business.model.AdClickResponseModel;
 import io.github.hyuk.adsettlement.adevent.business.port.AdSelectionQueryPort;
-import io.github.hyuk.adsettlement.adevent.presentation.dto.AdClickResponse;
 import io.github.hyuk.adsettlement.adevent.support.AdEventTestApplicationConfig;
 import io.github.hyuk.adsettlement.adevent.support.PostgresTestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,7 +98,7 @@ class AdClickConcurrencyTest extends PostgresTestContainerConfig {
         try (ExecutorService executor =
                      Executors.newFixedThreadPool(requestCount)) {
 
-            List<Future<AdClickResponse>> futures = new ArrayList<>();
+            List<Future<AdClickResponseModel>> futures = new ArrayList<>();
 
             try {
                 // when
@@ -128,8 +128,8 @@ class AdClickConcurrencyTest extends PostgresTestContainerConfig {
                 // 결과 수집
                 Set<UUID> clickIds = new HashSet<>();
 
-                for (Future<AdClickResponse> future : futures) {
-                    AdClickResponse response =
+                for (Future<AdClickResponseModel> future : futures) {
+                    AdClickResponseModel response =
                             future.get(30, TimeUnit.SECONDS);
 
                     clickIds.add(response.clickId());

@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.adevent.presentation;
 
 import io.github.hyuk.adsettlement.adevent.business.AdClickService;
+import io.github.hyuk.adsettlement.adevent.business.model.AdClickResponseModel;
 import io.github.hyuk.adsettlement.adevent.presentation.dto.AdClickRequest;
 import io.github.hyuk.adsettlement.adevent.presentation.dto.AdClickResponse;
 import jakarta.validation.Valid;
@@ -24,7 +25,9 @@ public class AdClickController {
             @RequestBody @Valid AdClickRequest request,
             @RequestHeader("Idempotency-Key")UUID idempotencyKey
     ) {
-        AdClickResponse response = adClickService.saveClick(request.impressionId(), idempotencyKey);
+        AdClickResponseModel adClickResponseModel = adClickService.saveClick(request.impressionId(), idempotencyKey);
+
+        AdClickResponse response = AdClickResponse.from(adClickResponseModel);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

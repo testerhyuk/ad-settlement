@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -26,14 +28,18 @@ public class AdSelectionQueryService {
 
     public Long getAdvertisementIdByAdSelectionId(UUID adSelectionId) {
         return adSelectionRepository.findById(adSelectionId)
-                .orElseThrow(() -> new AdSelectionIdNotFoundException("해당 광고가 존재하지 않습니다."))
+                .orElseThrow(() -> new AdSelectionIdNotFoundException(
+                        "해당 광고가 존재하지 않습니다. adSelectionId: "
+                        + adSelectionId
+                ))
                 .getAdvertisementId();
     }
 
     public AdSelectionQueryResult getAdSelectionInfo(UUID adSelectionId) {
         AdSelection adSelection = adSelectionRepository.findById(adSelectionId)
                 .orElseThrow(() -> new AdSelectionIdNotFoundException(
-                        "해당 광고 선정 정보가 존재하지 않습니다."
+                        "해당 광고가 존재하지 않습니다. adSelectionId: "
+                                + adSelectionId
                 ));
 
         return new AdSelectionQueryResult(
@@ -43,5 +49,10 @@ public class AdSelectionQueryService {
                 adSelection.getImpressionPrice(),
                 adSelection.getConversionPrice()
         );
+    }
+
+    public Optional<Instant> findExpiresAt(UUID adSelectionId) {
+        return adSelectionRepository.findById(adSelectionId)
+                .map(AdSelection::getExpiresAt);
     }
 }
