@@ -20,7 +20,7 @@ public class ImpressionBillingListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handleImpressionBilling(ImpressionCollectedEvent event) {
         try {
-            billingService.deduct(event.impressionId());
+            billingService.deductCpm(event.impressionId());
         } catch (Exception e) {
             log.error("노출 과금 실패 impressionId={}", event.impressionId(), e);
         }

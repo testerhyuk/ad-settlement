@@ -17,9 +17,46 @@ import java.util.UUID;
 public class BillingAppender {
     private final BillingRepository billingRepository;
 
-    public BillingInfo saveBilling(
-            Long advertiserId, Long advertisementId, UUID impressionId, UUID conversionId,
-            BillingType billingType, BigDecimal billingAmount
+    public BillingInfo saveCPM(
+            Long advertiserId,
+            Long advertisementId,
+            UUID impressionId,
+            BigDecimal billingAmount
+    ) {
+        return save(
+                advertiserId,
+                advertisementId,
+                impressionId,
+                null,
+                BillingType.CPM,
+                billingAmount
+        );
+    }
+
+    public void saveCPA(
+            Long advertiserId,
+            Long advertisementId,
+            UUID impressionId,
+            UUID conversionId,
+            BigDecimal billingAmount
+    ) {
+        save(
+            advertiserId,
+            advertisementId,
+            impressionId,
+            conversionId,
+            BillingType.CPA,
+            billingAmount
+        );
+    }
+
+    private BillingInfo save(
+            Long advertiserId,
+            Long advertisementId,
+            UUID impressionId,
+            UUID conversionId,
+            BillingType billingType,
+            BigDecimal billingAmount
     ) {
         Billing billing = Billing.create(
                 advertiserId,
@@ -33,20 +70,15 @@ public class BillingAppender {
         try {
             Billing savedBilling = billingRepository.saveAndFlush(billing);
 
-            return new BillingInfo(
-                    savedBilling.getBillingId(),
-                    savedBilling.getAdvertiserId(),
-                    savedBilling.getImpressionId(),
-                    savedBilling.getConversionId(),
-                    savedBilling.getBillingType(),
-                    savedBilling.getBillingAmount(),
-                    savedBilling.getCreatedAt()
-            );
+            return BillingMapper.toInfo(savedBilling);
 
         } catch (DataIntegrityViolationException exception) {
             if (isDuplicateImpression(exception)) {
                 throw new DuplicateBillingRequestException(
                         "이미 과금 처리된 광고 노출입니다."
+                        + " impressionId: " + impressionId
+                        + ", advertisementId: " + advertisementId
+                        + ", advertiserId: " + advertiserId
                 );
             }
 

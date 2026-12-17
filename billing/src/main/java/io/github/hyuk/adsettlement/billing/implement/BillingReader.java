@@ -12,7 +12,10 @@ import java.util.UUID;
 public class BillingReader {
     private final BillingRepository billingRepository;
 
-    public Long countByImpressionIdAndBillingType(UUID impressionId, BillingType billingType) {
-        return billingRepository.countByImpressionIdAndBillingType(impressionId, billingType);
+    public Long countCpa(UUID impressionId) {
+        return billingRepository.countByImpressionIdAndBillingType(
+                impressionId,
+                BillingType.CPA
+        );
     }
 }

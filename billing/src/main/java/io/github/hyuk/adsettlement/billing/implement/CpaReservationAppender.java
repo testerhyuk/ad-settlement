@@ -1,10 +1,9 @@
 package io.github.hyuk.adsettlement.billing.implement;
 
-import io.github.hyuk.adsettlement.billing.business.model.CpaReservationInfo;
+import io.github.hyuk.adsettlement.billing.exception.AdvertisementTypeMismatchException;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservation;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservationRepository;
 import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
-import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -20,38 +19,33 @@ public class CpaReservationAppender {
     public void saveCpaReservation(
             Long advertiserId,
             Long advertisementId,
-            AdvertisementType advertisementType,
+            String advertisementType,
             UUID impressionId,
             BigDecimal reservationAmount,
             Instant expiresAt
     ) {
+        AdvertisementType convertedAdvertisementType;
+
+        try {
+            convertedAdvertisementType = AdvertisementType.valueOf(advertisementType);
+        } catch (IllegalArgumentException exception) {
+            throw new AdvertisementTypeMismatchException(
+                    "AdvertisementType으로 변환할 수 없는 값입니다."
+                    + " advertisementType: " + advertisementType
+                    + ", advertiserId: " + advertiserId
+                    + ", advertisementId: " + advertisementId
+            );
+        }
+
         CpaReservation reservation = CpaReservation.create(
                 advertiserId,
                 advertisementId,
-                advertisementType,
+                convertedAdvertisementType,
                 impressionId,
                 reservationAmount,
                 expiresAt
         );
 
         cpaReservationRepository.save(reservation);
-    }
-
-    public boolean updateReservationStatus(UUID reservationId, ReservationStatus status) {
-        return cpaReservationRepository.updateStatus(
-                reservationId,
-                status,
-                Instant.now()
-        ) == 1;
-    }
-
-    // 환불 배치용 조건부 환불 (RESERVED -> REFUNDED)
-    // - true: 이번 호출이 환불했다 → 예산을 복구해야 한다
-    // - false: 그 사이 CONFIRMED가 됐거나 이미 환불됐다 → 건너뛴다
-    public boolean refundIfReserved(UUID reservationId) {
-        return cpaReservationRepository.refundIfReserved(
-                reservationId,
-                Instant.now()
-        ) == 1;
     }
 }

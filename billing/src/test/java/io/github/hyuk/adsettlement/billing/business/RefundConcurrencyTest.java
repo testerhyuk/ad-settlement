@@ -2,7 +2,7 @@ package io.github.hyuk.adsettlement.billing.business;
 
 import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
-import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
+import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.support.BillingIntegrationTestSupport;
 import io.github.hyuk.adsettlement.billing.support.BillingTestApplicationConfig;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,7 +75,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
     void 전환이_먼저_잠그면_환불은_기다렸다가_건너뛴다() throws Exception {
 
         // given
-        ExpiredReservation reservation = createExpired(AD_A);
+        ExpiredReservationInfo reservation = createExpired(AD_A);
         UUID impressionId = findImpressionId(reservation);
         UUID conversionId = createConversion();
 
@@ -99,7 +99,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
     void 환불이_먼저_처리되면_전환은_기다렸다가_예산을_재차감한다() throws Exception {
 
         // given
-        ExpiredReservation reservation = createExpired(AD_A);
+        ExpiredReservationInfo reservation = createExpired(AD_A);
         UUID impressionId = findImpressionId(reservation);
         UUID conversionId = createConversion();
 
@@ -124,7 +124,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
     void 환불과_전환이_동시에_와도_전환은_한_번만_과금되고_예산이_맞다() throws Exception {
 
         // given
-        ExpiredReservation reservation = createExpired(AD_A);
+        ExpiredReservationInfo reservation = createExpired(AD_A);
         UUID impressionId = findImpressionId(reservation);
         UUID conversionId = createConversion();
 
@@ -159,7 +159,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
 
         // given
         // 광고 A 5건, 광고 B 5건
-        List<ExpiredReservation> reservations = new ArrayList<>();
+        List<ExpiredReservationInfo> reservations = new ArrayList<>();
 
         for (int i = 0; i < 5; i++) {
             reservations.add(createExpired(AD_A));
@@ -174,7 +174,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         // then
         assertEquals(10, refundedCounts.stream().mapToInt(Integer::intValue).sum());
 
-        for (ExpiredReservation reservation : reservations) {
+        for (ExpiredReservationInfo reservation : reservations) {
             assertEquals("REFUNDED", findStatus(reservation));
         }
 
@@ -187,7 +187,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
 
     // ===== 검증 =====
 
-    private void assertConfirmedAndBilledOnce(ExpiredReservation reservation, UUID impressionId) {
+    private void assertConfirmedAndBilledOnce(ExpiredReservationInfo reservation, UUID impressionId) {
         assertEquals("CONFIRMED", findStatus(reservation));
         assertEquals(
                 1L,
@@ -324,7 +324,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
 
     // ===== 데이터 헬퍼 =====
 
-    private ExpiredReservation createExpired(Long advertisementId) {
+    private ExpiredReservationInfo createExpired(Long advertisementId) {
         UUID reservationId = createReservation(
                 advertisementId,
                 AMOUNT,
@@ -332,10 +332,10 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
                 EXPIRED_AT
         );
 
-        return new ExpiredReservation(reservationId, advertisementId, AMOUNT);
+        return new ExpiredReservationInfo(reservationId, advertisementId, AMOUNT);
     }
 
-    private UUID findImpressionId(ExpiredReservation reservation) {
+    private UUID findImpressionId(ExpiredReservationInfo reservation) {
         return jdbcTemplate.queryForObject(
                 "SELECT impression_id FROM cpa_reservation WHERE reservation_id = ?",
                 UUID.class,
@@ -343,7 +343,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         );
     }
 
-    private String findStatus(ExpiredReservation reservation) {
+    private String findStatus(ExpiredReservationInfo reservation) {
         return jdbcTemplate.queryForObject(
                 "SELECT status FROM cpa_reservation WHERE reservation_id = ?",
                 String.class,

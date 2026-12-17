@@ -62,8 +62,4 @@ public class CpaReservation {
 
         return cpaReservation;
     }
-
-    public void updateUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 }

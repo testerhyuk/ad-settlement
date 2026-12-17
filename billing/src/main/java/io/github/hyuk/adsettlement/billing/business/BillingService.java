@@ -6,14 +6,7 @@ import io.github.hyuk.adsettlement.billing.business.port.AdSelectionQueryPort;
 import io.github.hyuk.adsettlement.billing.business.port.AdvertisementQueryPort;
 import io.github.hyuk.adsettlement.billing.business.properties.BillingProperties;
 import io.github.hyuk.adsettlement.billing.exception.AdvertisementNotFoundException;
-import io.github.hyuk.adsettlement.billing.exception.ReservationStatusUpdatedFailedException;
-import io.github.hyuk.adsettlement.billing.implement.BillingAppender;
-import io.github.hyuk.adsettlement.billing.implement.BillingReader;
-import io.github.hyuk.adsettlement.billing.implement.CpaReservationAppender;
-import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
-import io.github.hyuk.adsettlement.billing.persistence.enums.AdvertisementType;
-import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
-import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
+import io.github.hyuk.adsettlement.billing.implement.*;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,9 +28,10 @@ public class BillingService {
     private final BillingProperties billingProperties;
     private final CpaReservationReader cpaReservationReader;
     private final BillingReader billingReader;
+    private final CpaReservationUpdater cpaReservationUpdater;
 
     @Transactional
-    public void deduct(UUID impressionId) {
+    public void deductCpm(UUID impressionId) {
         // 1. impressionId로 광고 노출 정보 조회
         // 2. 노출 정보 검증
         UUID adSelectionId = adImpressionQueryPort.getAdSelectionIdByImpressionId(impressionId);
@@ -67,12 +61,10 @@ public class BillingService {
         // 10. CPM 과금 내역 저장
         //     - billing 테이블
         //     - billingType = CPM
-        BillingInfo billingInfo = billingAppender.saveBilling(
+        BillingInfo billingInfo = billingAppender.saveCPM(
                 advertiserId,
                 adSelectionInfo.advertisementId(),
                 impressionId,
-                null,
-                BillingType.CPM,
                 cpm
         );
 
@@ -82,12 +74,11 @@ public class BillingService {
         //     - expiresAt = 현재 시각 + 1시간
         //     - 광고 ID, 광고 타입은 선정 시점 값을 스냅샷으로 저장
         Instant expiresAt = billingInfo.createdAt().plus(Duration.ofHours(billingProperties.reservation().expirationDuration()));
-        AdvertisementType advertisementType = AdvertisementType.valueOf(adSelectionInfo.advertisementType());
 
         cpaReservationAppender.saveCpaReservation(
                 advertiserId,
                 adSelectionInfo.advertisementId(),
-                advertisementType,
+                adSelectionInfo.advertisementType(),
                 impressionId,
                 conversionPrice,
                 expiresAt
@@ -109,44 +100,36 @@ public class BillingService {
     }
 
     private void deductCpaByReservationStatus(CpaReservationInfo cpaReservationInfo, UUID conversionId) {
-        ReservationStatus status = cpaReservationInfo.status();
-
-        if (status.equals(ReservationStatus.RESERVED)) {
-            boolean updated = cpaReservationAppender.updateReservationStatus(
-                    cpaReservationInfo.reservationId(),
-                    ReservationStatus.CONFIRMED
+        if (cpaReservationInfo.reserved()) {
+            cpaReservationUpdater.confirm(
+                    cpaReservationInfo.reservationId()
             );
 
-            if (!updated) throw new ReservationStatusUpdatedFailedException(
-                    "상태 업데이트에 실패했습니다 reservationId=" + cpaReservationInfo.reservationId()
-            );
-        } else if (status.equals(ReservationStatus.REFUNDED)) {
+        } else if (cpaReservationInfo.refunded()) {
             Long advertisementId = cpaReservationInfo.advertisementId();
             BigDecimal reservedAmount = cpaReservationInfo.reservationAmount();
 
             int deducted = advertisementQueryPort.deduct(advertisementId, reservedAmount);
 
-            if (deducted != 1) throw new AdvertisementNotFoundException("해당 광고가 존재하지 않습니다.");
-
-            boolean updated = cpaReservationAppender.updateReservationStatus(
-                    cpaReservationInfo.reservationId(),
-                    ReservationStatus.CONFIRMED
+            if (deducted != 1) throw new AdvertisementNotFoundException(
+                    "해당 광고가 존재하지 않습니다."
+                    + " advertisementId: " + cpaReservationInfo.advertisementId()
+                    + ", advertiserId: " + cpaReservationInfo.advertiserId()
             );
 
-            if (!updated) throw new ReservationStatusUpdatedFailedException(
-                    "상태 업데이트에 실패했습니다 reservationId=" + cpaReservationInfo.reservationId()
+            cpaReservationUpdater.confirm(
+                    cpaReservationInfo.reservationId()
             );
-        } else if (status.equals(ReservationStatus.CONFIRMED)) {
-            Long countPurchase = billingReader.countByImpressionIdAndBillingType(
-                    cpaReservationInfo.impressionId(),
-                    BillingType.CPA
+
+        } else if (cpaReservationInfo.confirmed()) {
+            Long countPurchase = billingReader.countCpa(
+                    cpaReservationInfo.impressionId()
             );
 
             Integer purchaseLimit = billingProperties.conversion().purchaseMaxBillingCount();
-            AdvertisementType advertisementType = cpaReservationInfo.advertisementType();
 
             // PURCHASE 제한 검증
-            if (advertisementType != AdvertisementType.PURCHASE || countPurchase >= purchaseLimit) {
+            if (!cpaReservationInfo.purchase() || countPurchase >= purchaseLimit) {
                 return;
             }
 
@@ -155,15 +138,23 @@ public class BillingService {
 
             int deducted = advertisementQueryPort.deduct(advertisementId, reservedAmount);
 
-            if (deducted != 1) throw new AdvertisementNotFoundException("해당 광고가 존재하지 않습니다.");
+            if (deducted != 1) throw new AdvertisementNotFoundException(
+                    "해당 광고가 존재하지 않습니다."
+                    + " advertisementId: " + advertisementId
+                    + ", reservationId: " + cpaReservationInfo.reservationId()
+            );
+        } else {
+            throw new IllegalStateException(
+                    "처리할 수 없는 예약 상태입니다."
+                    + " reservationId: " + cpaReservationInfo.reservationId()
+            );
         }
 
-        billingAppender.saveBilling(
+        billingAppender.saveCPA(
                 cpaReservationInfo.advertiserId(),
                 cpaReservationInfo.advertisementId(),
                 cpaReservationInfo.impressionId(),
                 conversionId,
-                BillingType.CPA,
                 cpaReservationInfo.reservationAmount()
         );
     }

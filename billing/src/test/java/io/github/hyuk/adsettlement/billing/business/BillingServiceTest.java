@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.billing.business;
 
+import io.github.hyuk.adsettlement.billing.exception.AdvertisementTypeMismatchException;
 import io.github.hyuk.adsettlement.billing.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.billing.exception.CpaReservationNotFoundException;
 import io.github.hyuk.adsettlement.billing.persistence.Billing;
@@ -57,7 +58,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         var impression = fixture.impressions().getFirst();
 
         // when
-        billingService.deduct(impression.impressionId());
+        billingService.deductCpm(impression.impressionId());
 
         // then
         // 실제 DB 저장 건수
@@ -138,7 +139,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         // when & then
         assertThrows(
                 AdvertisementNotFoundException.class,
-                () -> billingService.deduct(impression.impressionId())
+                () -> billingService.deductCpm(impression.impressionId())
         );
 
         // 앞서 저장한 과금과 예약도 롤백되어야 한다.
@@ -155,8 +156,8 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
 
         // when & then
         assertThrows(
-                IllegalArgumentException.class,
-                () -> billingService.deduct(impression.impressionId())
+                AdvertisementTypeMismatchException.class,
+                () -> billingService.deductCpm(impression.impressionId())
         );
 
         // 광고 타입 변환 전에 저장한 CPM 과금도 롤백되어야 한다
@@ -174,7 +175,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "SIGN_UP");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         clearInvocations(advertisementQueryPort);
 
         UUID conversionId = createConversion();
@@ -198,7 +199,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "SIGN_UP");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         clearInvocations(advertisementQueryPort);
 
         // 환불 배치가 처리한 상태로 만든다
@@ -224,7 +225,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "SIGN_UP");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         updateReservationStatus(impressionId, ReservationStatus.REFUNDED);
 
         billingService.deductCpa(impressionId, createConversion());
@@ -256,7 +257,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "PURCHASE");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         clearInvocations(advertisementQueryPort);
 
         // when
@@ -282,7 +283,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "SIGN_UP");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         updateReservationStatus(impressionId, ReservationStatus.REFUNDED);
         clearInvocations(adImpressionQueryPort, adSelectionQueryPort, advertisementQueryPort);
 
@@ -309,7 +310,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "SIGN_UP");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        // 노출 과금(deduct)을 하지 않아 예약이 없는 상태
+        // 노출 과금(deductCpm)을 하지 않아 예약이 없는 상태
 
         // when & then
         assertThrows(
@@ -329,7 +330,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, advertisementType);
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         billingService.deductCpa(impressionId, createConversion());
         clearInvocations(advertisementQueryPort);
 

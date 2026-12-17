@@ -16,8 +16,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface CpaReservationRepository extends JpaRepository<CpaReservation, UUID> {
-    Optional<CpaReservation> findByImpressionId(UUID impressionId);
-
     // 전환 과금용 조회
     // - 같은 노출의 전환이 동시에 들어와도 한 건씩 처리되도록 예약 행에 쓰기 락을 건다
     // - 락은 트랜잭션이 끝날 때까지 유지된다

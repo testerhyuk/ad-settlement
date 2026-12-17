@@ -1,7 +1,7 @@
 package io.github.hyuk.adsettlement.billing.batch;
 
+import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.business.properties.BillingProperties;
-import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
@@ -50,7 +50,7 @@ public class RefundJobConfig {
             BillingProperties billingProperties
     ) {
         return new StepBuilder(STEP_NAME, jobRepository)
-                .<ExpiredReservation, ExpiredReservation>chunk(billingProperties.refund().chunkSize())
+                .<ExpiredReservationInfo, ExpiredReservationInfo>chunk(billingProperties.refund().chunkSize())
                 .transactionManager(transactionManager)
                 .reader(refundItemReader)
                 .writer(refundItemWriter)

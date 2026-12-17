@@ -1,22 +1,26 @@
 package io.github.hyuk.adsettlement.billing.business;
 
+import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.business.port.AdvertisementQueryPort;
-import io.github.hyuk.adsettlement.billing.implement.CpaReservationAppender;
-import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
+import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
+import io.github.hyuk.adsettlement.billing.implement.CpaReservationUpdater;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class CpaReservationRefundService {
-    private final CpaReservationAppender cpaReservationAppender;
     private final AdvertisementQueryPort advertisementQueryPort;
+    private final CpaReservationUpdater cpaReservationUpdater;
+    private final CpaReservationReader cpaReservationReader;
 
     /**
      * 만료된 CPA 예약 환불
@@ -32,12 +36,12 @@ public class CpaReservationRefundService {
      * @return 실제로 환불된 예약 수
      */
     @Transactional
-    public int refund(List<ExpiredReservation> reservations) {
+    public int refund(List<ExpiredReservationInfo> reservations) {
         Map<Long, BigDecimal> restoreAmountByAdvertisement = new TreeMap<>();
         int refundedCount = 0;
 
-        for (ExpiredReservation reservation : reservations) {
-            boolean refunded = cpaReservationAppender.refundIfReserved(reservation.reservationId());
+        for (ExpiredReservationInfo reservation : reservations) {
+            boolean refunded = cpaReservationUpdater.refundIfReserved(reservation.reservationId());
 
             if (!refunded) continue;
 
@@ -52,5 +56,18 @@ public class CpaReservationRefundService {
         restoreAmountByAdvertisement.forEach(advertisementQueryPort::restore);
 
         return refundedCount;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpiredReservationInfo> findExpiredReservations(
+            Instant requestTime,
+            UUID lastReservationId,
+            int size
+    ) {
+        return cpaReservationReader.findExpiredReservations(
+                requestTime,
+                lastReservationId,
+                size
+        );
     }
 }

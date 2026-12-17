@@ -9,6 +9,7 @@ import io.github.hyuk.adsettlement.billing.implement.BillingAppender;
 import io.github.hyuk.adsettlement.billing.implement.BillingReader;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationAppender;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
+import io.github.hyuk.adsettlement.billing.implement.CpaReservationUpdater;
 import io.github.hyuk.adsettlement.billing.persistence.Billing;
 import io.github.hyuk.adsettlement.billing.persistence.BillingRepository;
 import org.mockito.Mockito;
@@ -30,7 +31,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
         BillingAppender.class,
         BillingReader.class,
         CpaReservationAppender.class,
-        CpaReservationReader.class
+        CpaReservationReader.class,
+        CpaReservationUpdater.class
 })
 public class BillingTestApplicationConfig {
 

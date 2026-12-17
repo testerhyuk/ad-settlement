@@ -69,7 +69,7 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
                         }
 
                         try {
-                            billingService.deduct(impression.impressionId());
+                            billingService.deductCpm(impression.impressionId());
                             return true;
 
                         } catch (DuplicateBillingRequestException exception) {
@@ -142,7 +142,7 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
                             );
                         }
 
-                        billingService.deduct(impression.impressionId());
+                        billingService.deductCpm(impression.impressionId());
 
                         return null;
                     }));
@@ -179,7 +179,7 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "SIGN_UP");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         clearInvocations(advertisementQueryPort);
 
         int requestCount = 10;
@@ -200,7 +200,7 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
         TestFixture fixture = createFixture(1, "PURCHASE");
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
-        billingService.deduct(impressionId);
+        billingService.deductCpm(impressionId);
         clearInvocations(advertisementQueryPort);
 
         int purchaseMaxBillingCount = 5;
