@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.billing.batch;
 
+import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import io.github.hyuk.adsettlement.billing.support.BillingIntegrationTestSupport;
 import io.github.hyuk.adsettlement.billing.support.BillingTestApplicationConfig;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -27,7 +29,13 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -43,7 +51,10 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
                 "spring.batch.job.enabled=false",
                 "billing.reservation.expiration-duration=1",
                 "billing.conversion.purchase-max-billing-count=5",
-                "billing.refund.chunk-size=2"
+                "billing.refund.chunk-size=2",
+                "billing.refund.max-attempts=3",
+                // 락 대기로 멈추면 원인을 바로 볼 수 있도록 테스트에서만 대기 시간을 제한한다
+                "spring.datasource.hikari.connection-init-sql=SET lock_timeout = '5s'"
         }
 )
 class RefundJobTest extends BillingIntegrationTestSupport {
@@ -52,7 +63,12 @@ class RefundJobTest extends BillingIntegrationTestSupport {
     private static final Instant EXPIRED_AT = REQUEST_TIME.minusSeconds(60);
 
     private static final Long ADVERTISEMENT_ID = 100L;
+    // 예산 복구가 항상 실패하는 광고 (매번 실패하는 예약용)
+    private static final Long FAILING_ADVERTISEMENT_ID = 999L;
     private static final BigDecimal AMOUNT = new BigDecimal("250");
+
+    // billing.refund.max-attempts와 같은 값
+    private static final int MAX_REFUND_ATTEMPTS = 3;
 
     // 예산 복구에 전달되는 금액 (DB 컬럼이 NUMERIC(19, 3)이라 소수점 3자리로 읽힌다)
     private static final BigDecimal ONE_AMOUNT = new BigDecimal("250.000");
@@ -153,51 +169,141 @@ class RefundJobTest extends BillingIntegrationTestSupport {
         verifyNoMoreInteractions(advertisementQueryPort);
     }
 
-    // ===== 실패와 재처리 =====
+    // ===== 실패와 재처리 (skip) =====
 
     @Test
-    void chunk가_실패하면_해당_chunk만_롤백되고_Job은_FAILED가_된다() throws Exception {
+    void 묶음_환불이_한_번_실패해도_한_건씩_다시_처리해_모두_환불한다() throws Exception {
 
         // given
         List<UUID> ids = createExpiredReservations(5);
+        // 두 번째 chunk의 묶음 복구(500)만 한 번 실패한다. 한 건씩 다시 처리할 때(250)는 성공한다
         failOnSecondRestore();
 
         // when
         JobResult result = runJob(REQUEST_TIME);
 
         // then
-        assertEquals(BatchStatus.FAILED, result.status());
-        assertEquals(1, result.step().getRollbackCount());
+        // 잠깐의 실패라 건너뛴 예약 없이 Job이 끝난다
+        assertEquals(BatchStatus.COMPLETED, result.status());
+        assertEquals(5, result.step().getWriteCount());
+        assertEquals(0, result.step().getWriteSkipCount());
 
-        // 첫 번째 chunk는 이미 커밋됐으므로 환불이 유지된다
-        assertStatus(ids.subList(0, 2), ReservationStatus.REFUNDED);
-        // 두 번째 chunk는 롤백되고, 세 번째 chunk는 실행되지 않는다
-        assertStatus(ids.subList(2, 5), ReservationStatus.RESERVED);
+        assertStatus(ids, ReservationStatus.REFUNDED);
+        for (UUID id : ids) {
+            assertRefundFailure(id, 0, false);
+        }
+
+        // 500: 1번째 chunk(성공) + 2번째 chunk(실패)
+        // 250: 2번째 chunk를 한 건씩 다시 처리(2번) + 3번째 chunk(1건)
+        verify(advertisementQueryPort, times(2)).restore(ADVERTISEMENT_ID, TWO_AMOUNTS);
+        verify(advertisementQueryPort, times(3)).restore(ADVERTISEMENT_ID, ONE_AMOUNT);
+        verifyNoMoreInteractions(advertisementQueryPort);
     }
 
     @Test
-    void 실패한_뒤_다음_실행이_남은_예약을_환불한다() throws Exception {
+    void 매번_실패하는_예약이_있어도_같은_묶음의_나머지와_그_뒤의_예약은_환불된다() throws Exception {
 
         // given
-        List<UUID> ids = createExpiredReservations(5);
-        failOnSecondRestore();
-        JobResult failedResult = runJob(REQUEST_TIME);
-        assertEquals(BatchStatus.FAILED, failedResult.status());
+        List<UUID> normalIds = createExpiredReservations(4);
+        UUID failingId = createFailingReservation();
 
         // when
-        // 스케줄러의 다음 실행처럼 새로운 requestTime으로 실행한다
-        JobResult nextResult = runJob(REQUEST_TIME.plusSeconds(600));
+        JobResult result = runJob(REQUEST_TIME);
 
         // then
-        assertEquals(BatchStatus.COMPLETED, nextResult.status());
-        // 첫 실행에서 환불된 2건을 뺀 3건만 처리한다
-        assertEquals(3, nextResult.step().getReadCount());
-        assertStatus(ids, ReservationStatus.REFUNDED);
+        assertEquals(BatchStatus.COMPLETED, result.status());
+        assertEquals(1, result.step().getWriteSkipCount());
 
-        // 500 복구 3번 = 첫 실행 1번째 chunk(성공) + 2번째 chunk(실패) + 다음 실행 1번째 chunk(성공)
-        verify(advertisementQueryPort, times(3)).restore(ADVERTISEMENT_ID, TWO_AMOUNTS);
-        verify(advertisementQueryPort, times(1)).restore(ADVERTISEMENT_ID, ONE_AMOUNT);
-        verifyNoMoreInteractions(advertisementQueryPort);
+        assertStatus(normalIds, ReservationStatus.REFUNDED);
+
+        // 실패한 예약만 RESERVED로 남고, 실패 횟수가 1 늘어난다. 아직 배치에서 빠지지 않는다
+        assertStatus(List.of(failingId), ReservationStatus.RESERVED);
+        assertRefundFailure(failingId, 1, false);
+    }
+
+    @Test
+    void 최대_횟수만큼_실패한_예약은_RESERVED로_남고_refund_failed_at이_채워져_이후_배치에서_읽히지_않는다() throws Exception {
+
+        // given
+        UUID failingId = createFailingReservation();
+
+        // when
+        // 최대 횟수(3)만큼 실행한다
+        for (int i = 0; i < MAX_REFUND_ATTEMPTS; i++) {
+            runJob(REQUEST_TIME.plusSeconds(600L * i));
+        }
+
+        // then
+        assertStatus(List.of(failingId), ReservationStatus.RESERVED);
+        assertRefundFailure(failingId, MAX_REFUND_ATTEMPTS, true);
+
+        // 다음 실행은 이 예약을 읽지 않는다
+        JobResult nextResult = runJob(REQUEST_TIME.plusSeconds(600L * MAX_REFUND_ATTEMPTS));
+        assertEquals(BatchStatus.COMPLETED, nextResult.status());
+        assertEquals(0, nextResult.step().getReadCount());
+    }
+
+    @Test
+    void 표시와_횟수를_되돌리면_다음_실행에서_환불된다() throws Exception {
+
+        // given
+        UUID failingId = createFailingReservation();
+
+        for (int i = 0; i < MAX_REFUND_ATTEMPTS; i++) {
+            runJob(REQUEST_TIME.plusSeconds(600L * i));
+        }
+        assertRefundFailure(failingId, MAX_REFUND_ATTEMPTS, true);
+
+        // 사람이 원인을 고친 뒤 DB에서 표시와 횟수를 함께 되돌린다
+        reset(advertisementQueryPort);
+        jdbcTemplate.update(
+                """
+                UPDATE cpa_reservation
+                SET refund_failed_at = NULL,
+                    refund_attempt_count = 0
+                WHERE reservation_id = ?
+                """,
+                failingId
+        );
+
+        // when
+        JobResult result = runJob(REQUEST_TIME.plusSeconds(600L * MAX_REFUND_ATTEMPTS));
+
+        // then
+        assertEquals(BatchStatus.COMPLETED, result.status());
+        assertStatus(List.of(failingId), ReservationStatus.REFUNDED);
+        verify(advertisementQueryPort).restore(FAILING_ADVERTISEMENT_ID, ONE_AMOUNT);
+    }
+
+    @Test
+    void 배치에서_뺀_예약에_전환이_오면_RESERVED_확정으로_과금된다() throws Exception {
+
+        // given
+        UUID failingId = createFailingReservation();
+
+        for (int i = 0; i < MAX_REFUND_ATTEMPTS; i++) {
+            runJob(REQUEST_TIME.plusSeconds(600L * i));
+        }
+        assertRefundFailure(failingId, MAX_REFUND_ATTEMPTS, true);
+        clearInvocations(advertisementQueryPort);
+
+        UUID impressionId = jdbcTemplate.queryForObject(
+                "SELECT impression_id FROM cpa_reservation WHERE reservation_id = ?",
+                UUID.class,
+                failingId
+        );
+
+        // when
+        billingService.deductCpa(impressionId, createConversion(impressionId));
+
+        // then
+        // 상태는 RESERVED 그대로라 지금처럼 선차감분으로 확정된다 (예산 차감 없음)
+        assertStatus(List.of(failingId), ReservationStatus.CONFIRMED);
+        assertEquals(
+                1L,
+                billingRepository.countByImpressionIdAndBillingType(impressionId, BillingType.CPA)
+        );
+        verify(advertisementQueryPort, never()).deduct(any(), any());
     }
 
     // ===== 헬퍼 =====
@@ -235,6 +341,33 @@ class RefundJobTest extends BillingIntegrationTestSupport {
 
     private UUID createReservation(ReservationStatus status, Instant expiresAt) {
         return createReservation(ADVERTISEMENT_ID, AMOUNT, status, expiresAt);
+    }
+
+    /**
+     * 환불할 때마다 예산 복구가 실패하는 예약을 만든다
+     * - 광고를 따로 두고 그 광고의 복구만 항상 예외를 던지게 해, 이 예약이 든 묶음은 매번 실패한다
+     */
+    private UUID createFailingReservation() {
+        doThrow(new IllegalStateException("예산 복구 실패"))
+                .when(advertisementQueryPort).restore(eq(FAILING_ADVERTISEMENT_ID), any());
+
+        return createReservation(FAILING_ADVERTISEMENT_ID, AMOUNT, ReservationStatus.RESERVED, EXPIRED_AT);
+    }
+
+    private void assertRefundFailure(UUID reservationId, int expectedAttemptCount, boolean expectedExcluded) {
+        Integer attemptCount = jdbcTemplate.queryForObject(
+                "SELECT refund_attempt_count FROM cpa_reservation WHERE reservation_id = ?",
+                Integer.class,
+                reservationId
+        );
+        Timestamp refundFailedAt = jdbcTemplate.queryForObject(
+                "SELECT refund_failed_at FROM cpa_reservation WHERE reservation_id = ?",
+                Timestamp.class,
+                reservationId
+        );
+
+        assertEquals(expectedAttemptCount, attemptCount);
+        assertEquals(expectedExcluded, refundFailedAt != null);
     }
 
     /**

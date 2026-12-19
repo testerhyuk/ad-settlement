@@ -1,8 +1,8 @@
 package io.github.hyuk.adsettlement.billing.batch;
 
+import io.github.hyuk.adsettlement.billing.business.CpaReservationRefundService;
+import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.business.properties.BillingProperties;
-import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
-import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.infrastructure.item.ItemReader;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,30 +25,30 @@ import java.util.UUID;
  */
 @Component
 @StepScope
-public class RefundItemReader implements ItemReader<ExpiredReservation> {
+public class RefundItemReader implements ItemReader<ExpiredReservationInfo> {
     // PostgreSQL uuid 비교 기준 가장 작은 값. 첫 조회의 시작점으로 쓴다
     private static final UUID MIN_RESERVATION_ID = new UUID(0L, 0L);
 
-    private final CpaReservationReader cpaReservationReader;
+    private final CpaReservationRefundService cpaReservationRefundService;
     private final Instant requestTime;
     private final int fetchSize;
 
-    private final Deque<ExpiredReservation> buffer = new ArrayDeque<>();
+    private final Deque<ExpiredReservationInfo> buffer = new ArrayDeque<>();
     private UUID lastReservationId = MIN_RESERVATION_ID;
     private boolean exhausted = false;
 
     public RefundItemReader(
-            CpaReservationReader cpaReservationReader,
+            CpaReservationRefundService cpaReservationRefundService,
             BillingProperties billingProperties,
             @Value("#{jobParameters['requestTime']}") LocalDateTime requestTime
     ) {
-        this.cpaReservationReader = cpaReservationReader;
+        this.cpaReservationRefundService = cpaReservationRefundService;
         this.requestTime = requestTime.toInstant(ZoneOffset.UTC);
         this.fetchSize = billingProperties.refund().chunkSize();
     }
 
     @Override
-    public ExpiredReservation read() {
+    public ExpiredReservationInfo read() {
         if (buffer.isEmpty()) {
             fetchNext();
         }
@@ -61,7 +61,7 @@ public class RefundItemReader implements ItemReader<ExpiredReservation> {
         // 직전 조회가 fetchSize보다 적게 왔으면 더 읽을 대상이 없으므로 조회하지 않는다
         if (exhausted) return;
 
-        List<ExpiredReservation> reservations = cpaReservationReader.findExpiredReservations(
+        List<ExpiredReservationInfo> reservations = cpaReservationRefundService.findExpiredReservations(
                 requestTime,
                 lastReservationId,
                 fetchSize

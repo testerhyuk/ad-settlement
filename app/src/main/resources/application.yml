@@ -15,6 +15,10 @@ spring:
     job:
       # 앱 시작 시 Job 자동 실행을 끈다. 환불 Job은 스케줄러가 requestTime을 넣어 실행한다
       enabled: false
+  task:
+    scheduling:
+      pool:
+        size: 2
 
 bidding:
   ranking:
@@ -31,3 +35,10 @@ billing:
     fixed-delay: PT10M
     # 한 번에 읽고 한 트랜잭션으로 처리하는 예약 수
     chunk-size: 100
+    # 이만큼 실패하면 배치에서 뺀다
+    max-attempts: 3
+  task:
+    fixed-delay: PT1M
+    retry-after: PT1M
+    max-attempts: 5
+    fetch-size: 100

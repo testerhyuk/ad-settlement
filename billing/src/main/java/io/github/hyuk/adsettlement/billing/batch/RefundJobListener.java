@@ -14,7 +14,8 @@ import java.time.Duration;
  * 환불 배치 실행 결과 로그
  * - Job이 끝나면(성공이든 실패든) afterJob이 호출된다
  * - 실패: Job 이름, requestTime, 예외를 ERROR로 남긴다. 실패가 반복되는데 모르는 상황(예산이 계속 묶이는 상황)을 막기 위함
- * - 성공: Step별 읽은 건수, 쓴 건수, 커밋/롤백 횟수, 소요 시간을 INFO로 남긴다
+ * - 성공: Step별 읽은 건수, 쓴 건수, 커밋/롤백 횟수, 건너뛴 건수, 소요 시간을 INFO로 남긴다
+ *   - 건너뛴 예약이 있어도 Job은 성공으로 끝나므로, 건너뛴 건수로 실패한 예약이 있었는지 확인한다
  */
 @Slf4j
 @Component
@@ -44,7 +45,7 @@ public class RefundJobListener implements JobExecutionListener {
 
         for (StepExecution stepExecution : jobExecution.getStepExecutions()) {
             log.info(
-                    "환불 배치 완료 job={}, step={}, requestTime={}, read={}, write={}, commit={}, rollback={}, elapsedMs={}",
+                    "환불 배치 완료 job={}, step={}, requestTime={}, read={}, write={}, commit={}, rollback={}, skip={}, elapsedMs={}",
                     jobName,
                     stepExecution.getStepName(),
                     requestTime,
@@ -52,6 +53,7 @@ public class RefundJobListener implements JobExecutionListener {
                     stepExecution.getWriteCount(),
                     stepExecution.getCommitCount(),
                     stepExecution.getRollbackCount(),
+                    stepExecution.getWriteSkipCount(),
                     elapsedMillis(stepExecution)
             );
         }

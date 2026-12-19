@@ -39,6 +39,10 @@ public class CpaReservation {
     private Instant expiresAt;
     @Column(name = "updated_at")
     private Instant updatedAt;
+    @Column(name = "refund_failed_at")
+    private Instant refundFailedAt;
+    @Column(name = "refund_attempt_count", nullable = false)
+    private Integer refundAttemptCount;
 
     public static CpaReservation create(
             Long advertiserId,
@@ -59,11 +63,8 @@ public class CpaReservation {
         cpaReservation.status = ReservationStatus.RESERVED;
         cpaReservation.createdAt = Instant.now();
         cpaReservation.expiresAt = expiresAt;
+        cpaReservation.refundAttemptCount = 0;
 
         return cpaReservation;
-    }
-
-    public void updateUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
     }
 }

@@ -1,7 +1,7 @@
 package io.github.hyuk.adsettlement.billing.batch;
 
 import io.github.hyuk.adsettlement.billing.business.CpaReservationRefundService;
-import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
+import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.infrastructure.item.Chunk;
@@ -19,12 +19,12 @@ import java.util.List;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RefundItemWriter implements ItemWriter<ExpiredReservation> {
+public class RefundItemWriter implements ItemWriter<ExpiredReservationInfo> {
     private final CpaReservationRefundService cpaReservationRefundService;
 
     @Override
-    public void write(Chunk<? extends ExpiredReservation> chunk) {
-        List<ExpiredReservation> reservations = List.copyOf(chunk.getItems());
+    public void write(Chunk<? extends ExpiredReservationInfo> chunk) {
+        List<ExpiredReservationInfo> reservations = List.copyOf(chunk.getItems());
 
         int refundedCount = cpaReservationRefundService.refund(reservations);
 

@@ -1,9 +1,9 @@
 package io.github.hyuk.adsettlement.adapter.adevent;
 
 import io.github.hyuk.adsettlement.adevent.business.event.ImpressionCollectedEvent;
-import io.github.hyuk.adsettlement.billing.business.BillingService;
+import io.github.hyuk.adsettlement.billing.business.BillingExecutor;
+import io.github.hyuk.adsettlement.billing.business.BillingTaskService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,18 +12,18 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class ImpressionBillingListener {
-    private final BillingService billingService;
+    private final BillingExecutor billingExecutor;
+    private final BillingTaskService billingTaskService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void handleImpressionBilling(ImpressionCollectedEvent event) {
-        try {
-            billingService.deduct(event.impressionId());
-        } catch (Exception e) {
-            log.error("노출 과금 실패 impressionId={}", event.impressionId(), e);
-        }
+        billingExecutor.executeCpm(event.impressionId());
+    }
 
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void handleImpressionBillingTask(ImpressionCollectedEvent event) {
+        billingTaskService.registerCpm(event.impressionId());
     }
 }

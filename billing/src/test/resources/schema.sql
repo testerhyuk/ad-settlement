@@ -19,6 +19,35 @@ CREATE TABLE IF NOT EXISTS ad_conversion (
     conversion_id UUID PRIMARY KEY
 );
 
+-- 과금 할 일 (V24와 같은 구조)
+-- - 테스트 스키마에는 advertisement 테이블이 없어서 advertisement_id의 FK는 뺀다
+CREATE TABLE IF NOT EXISTS billing_task (
+    task_id UUID PRIMARY KEY,
+    billing_type VARCHAR(10) NOT NULL CHECK (billing_type IN ('CPM', 'CPA')),
+    impression_id UUID NOT NULL REFERENCES ad_impression(impression_id),
+    conversion_id UUID NULL REFERENCES ad_conversion(conversion_id),
+    advertisement_id BIGINT NULL,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED')),
+    attempt_count INT NOT NULL,
+    last_error VARCHAR(1000) NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NULL,
+
+    CHECK (
+        (billing_type = 'CPM' AND conversion_id IS NULL)
+        OR
+        (billing_type = 'CPA' AND conversion_id IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_billing_task_impression
+    ON billing_task(impression_id)
+    WHERE billing_type = 'CPM';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_billing_task_conversion
+    ON billing_task(conversion_id)
+    WHERE billing_type = 'CPA';
+
 CREATE TABLE IF NOT EXISTS billing (
     billing_id UUID PRIMARY KEY,
     advertiser_id BIGINT NOT NULL REFERENCES advertiser(advertiser_id),
@@ -57,6 +86,8 @@ CREATE TABLE IF NOT EXISTS cpa_reservation (
     created_at TIMESTAMPTZ NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NULL,
+    refund_failed_at TIMESTAMPTZ NULL,
+    refund_attempt_count INT NOT NULL DEFAULT 0,
 
     CONSTRAINT ck_cpa_reservation_amount_positive CHECK (reservation_amount > 0)
 );

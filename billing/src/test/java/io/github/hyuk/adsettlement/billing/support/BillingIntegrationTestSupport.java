@@ -53,6 +53,7 @@ public abstract class BillingIntegrationTestSupport
     protected void cleanDatabaseAndResetMocks() {
         jdbcTemplate.execute("""
                 TRUNCATE TABLE
+                    billing_task,
                     cpa_reservation,
                     billing,
                     ad_conversion,
@@ -76,8 +77,10 @@ public abstract class BillingIntegrationTestSupport
     /**
      * 전환 과금 테스트용 전환 데이터 생성
      * - billing.conversion_id가 ad_conversion을 참조하므로 실제 행을 만들어 둔다
+     * - 실제 흐름처럼 전환을 저장할 때 CPA 할 일(PENDING)도 함께 만든다
+     *   할 일이 없으면 deductCpa가 완료 표시(completeCpa)에서 0행을 받아 과금하지 않고 끝난다
      */
-    protected UUID createConversion() {
+    protected UUID createConversion(UUID impressionId) {
         UUID conversionId = UUID.randomUUID();
 
         jdbcTemplate.update(
@@ -85,7 +88,33 @@ public abstract class BillingIntegrationTestSupport
                 conversionId
         );
 
+        insertBillingTask("CPA", impressionId, conversionId);
+
         return conversionId;
+    }
+
+    /**
+     * 과금 할 일을 PENDING, 시도 횟수 0으로 저장한다 (BillingTaskAppender와 같은 값)
+     */
+    protected void insertBillingTask(String billingType, UUID impressionId, UUID conversionId) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO billing_task (
+                    task_id,
+                    billing_type,
+                    impression_id,
+                    conversion_id,
+                    status,
+                    attempt_count,
+                    created_at
+                )
+                VALUES (?, ?, ?, ?, 'PENDING', 0, NOW())
+                """,
+                UUID.randomUUID(),
+                billingType,
+                impressionId,
+                conversionId
+        );
     }
 
     /**
@@ -220,6 +249,9 @@ public abstract class BillingIntegrationTestSupport
                 impressionId,
                 adSelectionId
         );
+
+        // 실제 흐름처럼 노출을 저장할 때 CPM 할 일(PENDING)도 함께 만든다
+        insertBillingTask("CPM", impressionId, null);
 
         return new ImpressionFixture(impressionId, adSelectionId);
     }

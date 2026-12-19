@@ -5,14 +5,14 @@ import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserInfo;
 import io.github.hyuk.adsettlement.advertising.business.model.CreativeInfo;
-import io.github.hyuk.adsettlement.advertising.implement.AdvertisementAppender;
-import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
-import io.github.hyuk.adsettlement.advertising.implement.AdvertiserReader;
-import io.github.hyuk.adsettlement.advertising.implement.CreativeReader;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
+import io.github.hyuk.adsettlement.advertising.implement.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,6 +27,7 @@ public class AdvertisementService {
     private final AdvertisementAppender advertisementAppender;
     private final AdvertiserReader advertiserReader;
     private final CreativeReader creativeReader;
+    private final AdvertisementUpdater advertisementUpdater;
 
     @Transactional
     public AdvertisementResponseModel register(
@@ -80,5 +81,19 @@ public class AdvertisementService {
         List<CreativeInfo> creativeInfoList = creativeReader.getCreativeList(advertisementInfo.advertisementId());
 
         return AdvertisementDetailResponseModel.from(advertisementInfo, advertiserInfo, creativeInfoList);
+    }
+
+    @Transactional
+    public void suspendAdvertisement(Long advertisementId) {
+        boolean suspended = advertisementUpdater.suspend(advertisementId);
+
+        if (suspended) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    log.error("광고 과금 연속 실패 후 광고 중지. advertisementId: {}", advertisementId);
+                }
+            });
+        }
     }
 }

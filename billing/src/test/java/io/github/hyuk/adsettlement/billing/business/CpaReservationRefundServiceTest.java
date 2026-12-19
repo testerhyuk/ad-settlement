@@ -1,7 +1,7 @@
 package io.github.hyuk.adsettlement.billing.business;
 
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
-import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
+import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.support.BillingIntegrationTestSupport;
 import io.github.hyuk.adsettlement.billing.support.BillingTestApplicationConfig;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,7 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
     void 예약을_REFUNDED로_바꾸고_예산을_복구한다() {
 
         // given
-        ExpiredReservation reservation = createExpired(AD_A, "250");
+        ExpiredReservationInfo reservation = createExpired(AD_A, "250");
 
         // when
         int refundedCount = refundService.refund(List.of(reservation));
@@ -65,9 +65,9 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
 
         // given
         // 광고 ID 순서와 다르게 섞어서 넣는다
-        ExpiredReservation b1 = createExpired(AD_B, "500");
-        ExpiredReservation a1 = createExpired(AD_A, "250");
-        ExpiredReservation a2 = createExpired(AD_A, "300.5");
+        ExpiredReservationInfo b1 = createExpired(AD_B, "500");
+        ExpiredReservationInfo a1 = createExpired(AD_A, "250");
+        ExpiredReservationInfo a2 = createExpired(AD_A, "300.5");
 
         // when
         int refundedCount = refundService.refund(List.of(b1, a1, a2));
@@ -98,8 +98,8 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
     void 조회_후_CONFIRMED가_된_예약은_환불과_합산에서_제외한다() {
 
         // given
-        ExpiredReservation reserved = createExpired(AD_A, "250");
-        ExpiredReservation confirmed = createExpired(AD_A, "300");
+        ExpiredReservationInfo reserved = createExpired(AD_A, "250");
+        ExpiredReservationInfo confirmed = createExpired(AD_A, "300");
         // 배치가 읽은 뒤 전환이 들어와 확정된 상황
         changeStatus(confirmed, ReservationStatus.CONFIRMED);
 
@@ -118,7 +118,7 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
     void 환불_대상이_모두_CONFIRMED가_됐으면_예산을_복구하지_않는다() {
 
         // given
-        ExpiredReservation confirmed = createExpired(AD_A, "250");
+        ExpiredReservationInfo confirmed = createExpired(AD_A, "250");
         changeStatus(confirmed, ReservationStatus.CONFIRMED);
 
         // when
@@ -134,7 +134,7 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
     void 같은_예약을_두_번_환불해도_예산은_한_번만_복구한다() {
 
         // given
-        List<ExpiredReservation> reservations = List.of(createExpired(AD_A, "250"));
+        List<ExpiredReservationInfo> reservations = List.of(createExpired(AD_A, "250"));
 
         // when
         int firstCount = refundService.refund(reservations);
@@ -153,8 +153,8 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
     void 예산_복구가_하나라도_실패하면_모든_예약이_RESERVED로_롤백된다() {
 
         // given
-        ExpiredReservation a = createExpired(AD_A, "250");
-        ExpiredReservation b = createExpired(AD_B, "500");
+        ExpiredReservationInfo a = createExpired(AD_A, "250");
+        ExpiredReservationInfo b = createExpired(AD_B, "500");
 
         // 광고 A는 성공하고 광고 B에서 실패한다
         RuntimeException failure = new IllegalStateException("예산 복구 실패");
@@ -178,7 +178,7 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
     /**
      * 만료된 RESERVED 예약을 DB에 만들고, 배치 Reader가 읽은 것과 같은 형태로 반환한다
      */
-    private ExpiredReservation createExpired(Long advertisementId, String amount) {
+    private ExpiredReservationInfo createExpired(Long advertisementId, String amount) {
         BigDecimal reservationAmount = new BigDecimal(amount);
         UUID reservationId = createReservation(
                 advertisementId,
@@ -187,10 +187,10 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
                 EXPIRED_AT
         );
 
-        return new ExpiredReservation(reservationId, advertisementId, reservationAmount);
+        return new ExpiredReservationInfo(reservationId, advertisementId, reservationAmount);
     }
 
-    private void changeStatus(ExpiredReservation reservation, ReservationStatus status) {
+    private void changeStatus(ExpiredReservationInfo reservation, ReservationStatus status) {
         jdbcTemplate.update(
                 "UPDATE cpa_reservation SET status = ? WHERE reservation_id = ?",
                 status.name(),
@@ -198,7 +198,7 @@ class CpaReservationRefundServiceTest extends BillingIntegrationTestSupport {
         );
     }
 
-    private String findStatus(ExpiredReservation reservation) {
+    private String findStatus(ExpiredReservationInfo reservation) {
         return jdbcTemplate.queryForObject(
                 "SELECT status FROM cpa_reservation WHERE reservation_id = ?",
                 String.class,
