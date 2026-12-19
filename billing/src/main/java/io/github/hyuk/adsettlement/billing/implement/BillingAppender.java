@@ -6,6 +6,7 @@ import io.github.hyuk.adsettlement.billing.persistence.Billing;
 import io.github.hyuk.adsettlement.billing.persistence.BillingRepository;
 import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
@@ -73,7 +74,7 @@ public class BillingAppender {
             return BillingMapper.toInfo(savedBilling);
 
         } catch (DataIntegrityViolationException exception) {
-            if (isDuplicateImpression(exception)) {
+            if (isConstraintViolated(exception, "uk_billing_impression")) {
                 throw new DuplicateBillingRequestException(
                         "이미 과금 처리된 광고 노출입니다."
                         + " impressionId: " + impressionId
@@ -82,14 +83,23 @@ public class BillingAppender {
                 );
             }
 
+            if (isConstraintViolated(exception, "uk_billing_conversion")) {
+                throw new DuplicateBillingRequestException(
+                        "이미 과금 처리된 광고 전환입니다."
+                                + " conversionId: " + conversionId
+                                + ", impressionId: " + impressionId
+                                + ", advertisementId: " + advertisementId
+                );
+            }
+
             throw exception;
         }
     }
 
-    private boolean isDuplicateImpression(Throwable exception) {
+    private boolean isConstraintViolated(Throwable exception, String constraintName) {
         while (exception != null) {
-            if (exception instanceof org.hibernate.exception.ConstraintViolationException ex) {
-                return "uk_billing_impression".equals(ex.getConstraintName());
+            if (exception instanceof ConstraintViolationException ex) {
+                return constraintName.equals(ex.getConstraintName());
             }
             exception = exception.getCause();
         }

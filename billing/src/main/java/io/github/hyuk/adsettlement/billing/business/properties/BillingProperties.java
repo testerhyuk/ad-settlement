@@ -8,7 +8,8 @@ import java.time.Duration;
 public record BillingProperties(
         Reservation reservation,
         Conversion conversion,
-        Refund refund
+        Refund refund,
+        Task task
 ) {
     /**
      * CPA 선차감 예약 설정
@@ -35,7 +36,16 @@ public record BillingProperties(
      */
     public record Refund(
             Duration fixedDelay,
-            Integer chunkSize
+            Integer chunkSize,
+            Integer maxAttempts
     ) {
+    }
+
+    public record Task(
+            Duration fixedDelay,
+            Duration retryAfter,
+            Integer maxAttempts,
+            Integer fetchSize
+    ){
     }
 }

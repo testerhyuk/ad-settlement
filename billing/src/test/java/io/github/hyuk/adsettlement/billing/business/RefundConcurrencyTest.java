@@ -77,7 +77,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         // given
         ExpiredReservationInfo reservation = createExpired(AD_A);
         UUID impressionId = findImpressionId(reservation);
-        UUID conversionId = createConversion();
+        UUID conversionId = createConversion(impressionId);
 
         // when
         int refundedCount = runWhileFirstHoldsLock(
@@ -101,7 +101,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         // given
         ExpiredReservationInfo reservation = createExpired(AD_A);
         UUID impressionId = findImpressionId(reservation);
-        UUID conversionId = createConversion();
+        UUID conversionId = createConversion(impressionId);
 
         // when
         runWhileFirstHoldsLock(
@@ -126,7 +126,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         // given
         ExpiredReservationInfo reservation = createExpired(AD_A);
         UUID impressionId = findImpressionId(reservation);
-        UUID conversionId = createConversion();
+        UUID conversionId = createConversion(impressionId);
 
         // when
         List<Integer> results = runConcurrently(List.of(

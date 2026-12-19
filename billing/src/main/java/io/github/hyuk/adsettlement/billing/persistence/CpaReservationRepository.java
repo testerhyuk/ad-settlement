@@ -53,6 +53,7 @@ public interface CpaReservationRepository extends JpaRepository<CpaReservation, 
         WHERE r.status = io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus.RESERVED
           AND r.expiresAt < :requestTime
           AND r.reservationId > :lastReservationId
+          AND r.refundFailedAt IS NULL
         ORDER BY r.reservationId
     """)
     List<ExpiredReservation> findExpiredReservations(
@@ -74,6 +75,39 @@ public interface CpaReservationRepository extends JpaRepository<CpaReservation, 
     """)
     int refundIfReserved(
             @Param("reservationId") UUID reservationId,
+            @Param("updatedAt") Instant updatedAt
+    );
+
+    // 환불 실패 기록용 조회
+    // - 아직 RESERVED이고 배치에서 빠지지 않은 예약만 찾는다
+    // - 그 사이 전환으로 CONFIRMED가 됐으면 비어 있다 → 기록할 필요 없음
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT r
+        FROM CpaReservation r
+        WHERE r.reservationId = :reservationId
+          AND r.status =
+              io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus.RESERVED
+          AND r.refundFailedAt IS NULL
+    """)
+    Optional<CpaReservation> findRefundTargetForUpdate(
+            @Param("reservationId") UUID reservationId
+    );
+
+    // 환불 실패 기록
+    // - 실패 횟수 +1
+    // - 최대 횟수에 닿았으면 refundFailedAt에 시각을, 아니면 null을 넣는다
+    @Modifying
+    @Query("""
+        UPDATE CpaReservation r
+        SET r.refundAttemptCount = r.refundAttemptCount + 1,
+            r.refundFailedAt = :refundFailedAt,
+            r.updatedAt = :updatedAt
+        WHERE r.reservationId = :reservationId
+    """)
+    int recordRefundFailure(
+            @Param("reservationId") UUID reservationId,
+            @Param("refundFailedAt") Instant refundFailedAt,
             @Param("updatedAt") Instant updatedAt
     );
 }

@@ -178,7 +178,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         billingService.deductCpm(impressionId);
         clearInvocations(advertisementQueryPort);
 
-        UUID conversionId = createConversion();
+        UUID conversionId = createConversion(impressionId);
 
         // when
         billingService.deductCpa(impressionId, conversionId);
@@ -205,7 +205,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         // 환불 배치가 처리한 상태로 만든다
         updateReservationStatus(impressionId, ReservationStatus.REFUNDED);
 
-        UUID conversionId = createConversion();
+        UUID conversionId = createConversion(impressionId);
 
         // when
         billingService.deductCpa(impressionId, conversionId);
@@ -228,11 +228,11 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         billingService.deductCpm(impressionId);
         updateReservationStatus(impressionId, ReservationStatus.REFUNDED);
 
-        billingService.deductCpa(impressionId, createConversion());
+        billingService.deductCpa(impressionId, createConversion(impressionId));
         clearInvocations(advertisementQueryPort);
 
         // when
-        billingService.deductCpa(impressionId, createConversion());
+        billingService.deductCpa(impressionId, createConversion(impressionId));
 
         // then
         // REFUNDED에서 과금한 뒤 CONFIRMED가 되었으므로 두 번째 전환은 과금되지 않는다
@@ -263,7 +263,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         // when
         // 최대 과금 횟수보다 2번 더 전환시킨다
         for (int i = 0; i < PURCHASE_MAX_BILLING_COUNT + 2; i++) {
-            billingService.deductCpa(impressionId, createConversion());
+            billingService.deductCpa(impressionId, createConversion(impressionId));
         }
 
         // then
@@ -287,7 +287,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         updateReservationStatus(impressionId, ReservationStatus.REFUNDED);
         clearInvocations(adImpressionQueryPort, adSelectionQueryPort, advertisementQueryPort);
 
-        UUID conversionId = createConversion();
+        UUID conversionId = createConversion(impressionId);
 
         // when
         // REFUNDED 경로: 광고 ID로 예산을 다시 차감해야 하는 분기
@@ -315,7 +315,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         // when & then
         assertThrows(
                 CpaReservationNotFoundException.class,
-                () -> billingService.deductCpa(impressionId, createConversion())
+                () -> billingService.deductCpa(impressionId, createConversion(impressionId))
         );
 
         assertEquals(0L, billingRepository.count());
@@ -331,11 +331,11 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         UUID impressionId = fixture.impressions().getFirst().impressionId();
 
         billingService.deductCpm(impressionId);
-        billingService.deductCpa(impressionId, createConversion());
+        billingService.deductCpa(impressionId, createConversion(impressionId));
         clearInvocations(advertisementQueryPort);
 
         // when
-        billingService.deductCpa(impressionId, createConversion());
+        billingService.deductCpa(impressionId, createConversion(impressionId));
 
         // then
         verify(advertisementQueryPort, never()).deduct(any(), any());

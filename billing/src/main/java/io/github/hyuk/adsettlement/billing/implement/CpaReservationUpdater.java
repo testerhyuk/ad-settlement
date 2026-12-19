@@ -38,4 +38,25 @@ public class CpaReservationUpdater {
                 Instant.now()
         ) == 1;
     }
+
+    // 환불 실패 기록
+    // - 실패 횟수 +1
+    // - exhausted(최대 횟수 도달)면 refundFailedAt에 현재 시각을 넣어 이후 배치에서 빼고, 아니면 null로 둔다
+    public void recordRefundFailure(UUID reservationId, boolean exhausted) {
+        Instant now = Instant.now();
+        Instant refundFailedAt = exhausted ? now : null;
+
+        boolean recorded = cpaReservationRepository.recordRefundFailure(
+                reservationId,
+                refundFailedAt,
+                now
+        ) == 1;
+
+        if (!recorded) {
+            throw new ReservationStatusUpdatedFailedException(
+                    "환불 실패 기록에 실패했습니다."
+                            + " reservationId: " + reservationId
+            );
+        }
+    }
 }

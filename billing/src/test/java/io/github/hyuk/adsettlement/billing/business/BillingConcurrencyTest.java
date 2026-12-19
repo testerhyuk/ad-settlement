@@ -1,6 +1,5 @@
 package io.github.hyuk.adsettlement.billing.business;
 
-import io.github.hyuk.adsettlement.billing.exception.DuplicateBillingRequestException;
 import io.github.hyuk.adsettlement.billing.persistence.enums.BillingType;
 import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import io.github.hyuk.adsettlement.billing.support.BillingIntegrationTestSupport;
@@ -54,7 +53,7 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
         try (ExecutorService executor =
                      Executors.newFixedThreadPool(requestCount)) {
 
-            List<Future<Boolean>> futures = new ArrayList<>();
+            List<Future<?>> futures = new ArrayList<>();
 
             try {
                 // when
@@ -68,13 +67,9 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
                             );
                         }
 
-                        try {
-                            billingService.deductCpm(impression.impressionId());
-                            return true;
+                        billingService.deductCpm(impression.impressionId());
 
-                        } catch (DuplicateBillingRequestException exception) {
-                            return false;
-                        }
+                        return null;
                     }));
                 }
 
@@ -84,21 +79,13 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
                 // 동시 시작
                 start.countDown();
 
-                int successCount = 0;
-                int duplicateCount = 0;
-
-                for (Future<Boolean> future : futures) {
-                    if (future.get(30, TimeUnit.SECONDS)) {
-                        successCount++;
-                    } else {
-                        duplicateCount++;
-                    }
+                // 맨 앞의 완료 표시(completeCpm)가 할 일 행을 잠근다
+                // 먼저 잡은 요청만 과금하고, 나머지는 기다렸다가 0행을 받아 예외 없이 끝난다
+                for (Future<?> future : futures) {
+                    future.get(30, TimeUnit.SECONDS);
                 }
 
                 // then
-                assertEquals(1, successCount);
-                assertEquals(requestCount - 1, duplicateCount);
-
                 assertEquals(1L, billingRepository.count());
                 assertEquals(1L, cpaReservationRepository.count());
 
@@ -106,6 +93,16 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
                 verify(advertisementQueryPort, times(1)).deduct(
                         eq(fixture.advertisementId()),
                         any()
+                );
+
+                // 할 일은 완료로 남는다
+                assertEquals(
+                        "COMPLETED",
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM billing_task WHERE impression_id = ? AND billing_type = 'CPM'",
+                                String.class,
+                                impression.impressionId()
+                        )
                 );
 
             } finally {
@@ -229,7 +226,7 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
         List<UUID> conversionIds = new ArrayList<>();
 
         for (int i = 0; i < requestCount; i++) {
-            conversionIds.add(createConversion());
+            conversionIds.add(createConversion(impressionId));
         }
 
         CountDownLatch ready = new CountDownLatch(requestCount);

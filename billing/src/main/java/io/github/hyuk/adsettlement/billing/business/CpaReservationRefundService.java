@@ -2,25 +2,27 @@ package io.github.hyuk.adsettlement.billing.business;
 
 import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.business.port.AdvertisementQueryPort;
+import io.github.hyuk.adsettlement.billing.business.properties.BillingProperties;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationReader;
 import io.github.hyuk.adsettlement.billing.implement.CpaReservationUpdater;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CpaReservationRefundService {
     private final AdvertisementQueryPort advertisementQueryPort;
     private final CpaReservationUpdater cpaReservationUpdater;
     private final CpaReservationReader cpaReservationReader;
+    private final BillingProperties billingProperties;
 
     /**
      * 만료된 CPA 예약 환불
@@ -69,5 +71,33 @@ public class CpaReservationRefundService {
                 lastReservationId,
                 size
         );
+    }
+
+    /**
+     * 환불 실패 기록
+     * - 환불 배치의 SkipListener가 건너뛴 예약마다 호출한다
+     * - 새 트랜잭션(REQUIRES_NEW)으로 저장한다. 호출되는 시점의 트랜잭션은 이미 롤백 예정이라, 거기 참여하면 기록도 함께 사라진다
+     * - 최대 횟수 미만: 횟수만 +1 → 다음 실행에서 다시 시도
+     * - 최대 횟수 도달: refundFailedAt 기록 → 이후 배치에서 읽지 않음
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordRefundFailure(UUID reservationId, String errorMessage) {
+        Optional<Integer> found = cpaReservationReader.findRefundAttemptCountForUpdate(reservationId);
+
+        // 그 사이 전환으로 확정됐거나 이미 배치에서 빠진 예약
+        if (found.isEmpty()) return;
+
+        int attemptCount = found.get() + 1;
+        boolean exhausted = attemptCount >= billingProperties.refund().maxAttempts();
+
+        cpaReservationUpdater.recordRefundFailure(reservationId, exhausted);
+
+        if (exhausted) {
+            log.error("cpa reservation refund failed. reservationId={}, attemptCount={}, error={}",
+                    reservationId, attemptCount, errorMessage);
+        } else {
+            log.warn("cpa reservation refund failed. reservationId={}, attemptCount={}, error={}",
+                    reservationId, attemptCount, errorMessage);
+        }
     }
 }

@@ -3,6 +3,7 @@ package io.github.hyuk.adsettlement.billing.implement;
 import io.github.hyuk.adsettlement.billing.business.model.CpaReservationInfo;
 import io.github.hyuk.adsettlement.billing.business.model.ExpiredReservationInfo;
 import io.github.hyuk.adsettlement.billing.exception.CpaReservationNotFoundException;
+import io.github.hyuk.adsettlement.billing.persistence.CpaReservation;
 import io.github.hyuk.adsettlement.billing.persistence.CpaReservationRepository;
 import io.github.hyuk.adsettlement.billing.persistence.projection.ExpiredReservation;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -44,5 +46,13 @@ public class CpaReservationReader {
         return expiredReservations.stream()
                 .map(CpaReservationMapper::toInfo)
                 .toList();
+    }
+
+    // 환불 실패 기록용 조회
+    // - 아직 RESERVED이고 배치에서 빠지지 않은 예약의 현재 실패 횟수를 락을 걸고 읽는다
+    // - 비어 있으면 그 사이 전환으로 확정됐거나 이미 배치에서 빠진 예약이다
+    public Optional<Integer> findRefundAttemptCountForUpdate(UUID reservationId) {
+        return cpaReservationRepository.findRefundTargetForUpdate(reservationId)
+                .map(CpaReservation::getRefundAttemptCount);
     }
 }

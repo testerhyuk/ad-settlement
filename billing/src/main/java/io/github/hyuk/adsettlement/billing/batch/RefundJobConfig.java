@@ -19,7 +19,9 @@ import org.springframework.transaction.PlatformTransactionManager;
  *  └ cpaReservationRefundStep (chunk 방식)
  *      RefundItemReader → (chunkSize건씩 묶음) → RefundItemWriter → 커밋
  *
- * - retry, skip은 쓰지 않는다. 예외가 나면 해당 chunk만 롤백되고 Job은 FAILED가 되며, 남은 예약은 다음 실행이 처리한다
+ * - skip을 쓴다. 묶음 쓰기가 실패하면 그 묶음을 한 건씩 다시 처리해, 실패한 예약만 건너뛰고 나머지는 환불한다
+ *   - 건너뛴 예약은 RefundSkipListener가 실패 횟수를 기록한다. 최대 횟수에 닿으면 이후 배치에서 읽지 않는다
+ *   - 예약이 건너뛰어져도 Job은 COMPLETED로 끝난다
  * - 실행 결과는 RefundJobListener가 로그로 남긴다
  * - @EnableScheduling: @Scheduled 메서드(RefundScheduler)가 실제로 주기 실행되도록 스케줄링 기능을 켠다
  */
@@ -47,6 +49,7 @@ public class RefundJobConfig {
             PlatformTransactionManager transactionManager,
             RefundItemReader refundItemReader,
             RefundItemWriter refundItemWriter,
+            RefundSkipListener refundSkipListener,
             BillingProperties billingProperties
     ) {
         return new StepBuilder(STEP_NAME, jobRepository)
@@ -54,6 +57,10 @@ public class RefundJobConfig {
                 .transactionManager(transactionManager)
                 .reader(refundItemReader)
                 .writer(refundItemWriter)
+                .faultTolerant()
+                .skip(Exception.class)
+                .skipLimit(Long.MAX_VALUE)
+                .skipListener(refundSkipListener)
                 .build();
     }
 }

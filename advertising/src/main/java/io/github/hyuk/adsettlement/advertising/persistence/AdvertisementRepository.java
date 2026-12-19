@@ -78,4 +78,16 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
             @Param("advertisementId") Long advertisementId,
             @Param("restoreAmount") BigDecimal restoreAmount
     );
+
+    @Modifying
+    @Query("""
+    UPDATE Advertisement a
+    SET a.status =
+        io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.SUSPENDED
+    WHERE a.advertisementId = :advertisementId
+        AND a.status = io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.ACTIVE
+    """)
+    int suspend(
+            @Param("advertisementId") Long advertisementId
+    );
 }
