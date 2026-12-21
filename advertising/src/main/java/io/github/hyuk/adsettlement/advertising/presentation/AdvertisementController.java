@@ -23,6 +23,7 @@ public class AdvertisementController {
                 request.advertiserId(),
                 request.advertisementName(),
                 request.budgetAmount(),
+                request.averageDailyBudget(),
                 request.impressionPrice(),
                 request.conversionPrice(),
                 request.status(),
@@ -30,6 +31,7 @@ public class AdvertisementController {
                 request.startedAt(),
                 request.expiredAt(),
                 request.landingUrl(),
+                request.topics(),
                 request.categories()
         );
 
@@ -48,5 +50,26 @@ public class AdvertisementController {
         AdvertisementDetailResponse response = AdvertisementDetailResponse.from(advertisementDetailResponseModel);
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PostMapping("/api/v1/advertisements/{advertisementId}/resume")
+    public ResponseEntity<Void> resumeAdvertisement(@PathVariable("advertisementId") Long advertisementId) {
+        advertisementService.resumeAdvertisement(advertisementId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/v1/admin/advertisements/{advertisementId}/ban")
+    public ResponseEntity<Void> banAdvertisement(@PathVariable("advertisementId") Long advertisementId) {
+        advertisementService.banAdvertisement(advertisementId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/v1/admin/advertisements/{advertisementId}/unban")
+    public ResponseEntity<Void> unbanAdvertisement(@PathVariable("advertisementId") Long advertisementId) {
+        advertisementService.unbanAdvertisement(advertisementId);
+
+        return ResponseEntity.noContent().build();
     }
 }

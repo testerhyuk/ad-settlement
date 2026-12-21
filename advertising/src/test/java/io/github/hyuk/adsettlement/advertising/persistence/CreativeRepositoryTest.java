@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.advertising.persistence;
 
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementTopic;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.CreativeFormat;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.CreativeSize;
@@ -119,12 +120,14 @@ class CreativeRepositoryTest extends PostgresTestContainerConfig {
                         name,
                         new BigDecimal("1000"),
                         new BigDecimal("1000"),
+                        new BigDecimal("1000"),
                         new BigDecimal("100"),
                         AdvertisementStatus.ACTIVE,
                         AdvertisementType.SIGN_UP,
                         now.minusSeconds(3600),
                         now.plusSeconds(3600),
                         "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                         new TreeSet<>()
                 )
         ).getAdvertisementId();

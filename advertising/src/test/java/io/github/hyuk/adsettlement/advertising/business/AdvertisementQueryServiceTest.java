@@ -130,6 +130,7 @@ class AdvertisementQueryServiceTest {
                 1L,
                 "테스트 광고",
                 BigDecimal.valueOf(1_000_000),
+                BigDecimal.valueOf(50_000),
                 BigDecimal.valueOf(100),
                 BigDecimal.valueOf(10_000),
                 "ACTIVE",
@@ -138,6 +139,7 @@ class AdvertisementQueryServiceTest {
                 Instant.parse("2026-12-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z"),
                 "https://shop.example.com/products/10",
+                new TreeSet<>(List.of("GENERAL")),
                 new TreeSet<>()
         );
     }

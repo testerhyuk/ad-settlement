@@ -11,6 +11,7 @@ final class AdvertiserMapper {
                 advertiser.getAdvertiserId(),
                 advertiser.getAdvertiserName(),
                 advertiser.getBusinessRegistrationNumber(),
+                advertiser.getStatus().name(),
                 advertiser.getCreatedAt()
         );
     }

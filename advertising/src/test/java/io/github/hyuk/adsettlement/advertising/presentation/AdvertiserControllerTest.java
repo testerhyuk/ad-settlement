@@ -49,6 +49,7 @@ class AdvertiserControllerTest {
                 1L,
                 "A",
                 "1234567890",
+                "ACTIVE",
                 Instant.parse("2026-11-27T09:00:00Z")
         );
 
@@ -68,6 +69,7 @@ class AdvertiserControllerTest {
                 .andExpect(jsonPath("$.advertiserId").value(1))
                 .andExpect(jsonPath("$.advertiserName").value("A"))
                 .andExpect(jsonPath("$.businessRegistrationNumber").value("1234567890"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.createdAt").exists());
 
         verify(advertiserService).register("A", "1234567890");
@@ -131,6 +133,7 @@ class AdvertiserControllerTest {
                 1L,
                 "A",
                 "1234567890",
+                "ACTIVE",
                 createdAt
         );
 
@@ -143,6 +146,7 @@ class AdvertiserControllerTest {
                 .andExpect(jsonPath("$.advertiserId").value(1))
                 .andExpect(jsonPath("$.advertiserName").value("A"))
                 .andExpect(jsonPath("$.businessRegistrationNumber").value("1234567890"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.createdAt").exists());
 
         verify(advertiserService).getAdvertiser(1L);
@@ -174,6 +178,7 @@ class AdvertiserControllerTest {
                 1L,
                 "A 광고",
                 BigDecimal.valueOf(1_000_000),
+                BigDecimal.valueOf(50_000),
                 BigDecimal.valueOf(1_000),
                 BigDecimal.valueOf(5_000),
                 "ACTIVE",
@@ -182,6 +187,7 @@ class AdvertiserControllerTest {
                 Instant.parse("2026-12-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z"),
                 "https://shop.example.com/product/10",
+                new TreeSet<>(List.of("GENERAL")),
                 new TreeSet<>()
         );
 
@@ -189,6 +195,7 @@ class AdvertiserControllerTest {
                 1L,
                 "A",
                 "1234567890",
+                "ACTIVE",
                 createdAt,
                 List.of(advertisement)
         );
@@ -212,6 +219,23 @@ class AdvertiserControllerTest {
     }
 
     @Test
+    @DisplayName("광고주 차단과 해제 성공 시 204, 없는 광고주면 404 반환")
+    void blockAndUnblock() throws Exception {
+        doThrow(new AdvertiserNotFoundException("존재하지 않는 광고주입니다."))
+                .when(advertiserService).blockAdvertiser(999L);
+
+        mockMvc.perform(post("/api/v1/admin/advertisers/{advertiserId}/block", 1L))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/v1/admin/advertisers/{advertiserId}/unblock", 2L))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/v1/admin/advertisers/{advertiserId}/block", 999L))
+                .andExpect(status().isNotFound());
+
+        verify(advertiserService).blockAdvertiser(1L);
+        verify(advertiserService).unblockAdvertiser(2L);
+    }
+
+    @Test
     @DisplayName("등록된 광고가 없는 광고주는 빈 광고 목록 반환")
     void getAdvertiserWithEmptyAdvertisementList() throws Exception {
         // given
@@ -221,6 +245,7 @@ class AdvertiserControllerTest {
                 1L,
                 "신규 광고주",
                 "1234567890",
+                "ACTIVE",
                 createdAt,
                 List.of()
         );

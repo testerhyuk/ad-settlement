@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.advertising.presentation.advice;
 
+import io.github.hyuk.adsettlement.advertising.exception.AdvertiserBlockedException;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateBusinessRegistrationNumberException;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,15 @@ public class AdvertiserExceptionHandler {
     @ExceptionHandler(DuplicateBusinessRegistrationNumberException.class)
     public ResponseEntity<Map<String, String>> handleDuplicateBusinessRegistrationNumber(
             DuplicateBusinessRegistrationNumberException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(AdvertiserBlockedException.class)
+    public ResponseEntity<Map<String, String>> handleAdvertiserBlocked(
+            AdvertiserBlockedException exception
     ) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)

@@ -90,4 +90,38 @@ public interface AdvertisementRepository extends JpaRepository<Advertisement, Lo
     int suspend(
             @Param("advertisementId") Long advertisementId
     );
+
+    // 광고 중지, 해제, 재개
+    // - 엔티티를 읽어서 저장하면 그 사이 차감된 예산을 옛날 값으로 덮어쓸 수 있어, 상태만 UPDATE한다
+    @Modifying
+    @Query("""
+    UPDATE Advertisement a
+    SET a.status = io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.BANNED
+    WHERE a.advertisementId = :advertisementId
+    """)
+    int ban(
+            @Param("advertisementId") Long advertisementId
+    );
+
+    @Modifying
+    @Query("""
+    UPDATE Advertisement a
+    SET a.status = io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.PAUSED
+    WHERE a.advertisementId = :advertisementId
+        AND a.status = io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.BANNED
+    """)
+    int unban(
+            @Param("advertisementId") Long advertisementId
+    );
+
+    @Modifying
+    @Query("""
+    UPDATE Advertisement a
+    SET a.status = io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.ACTIVE
+    WHERE a.advertisementId = :advertisementId
+        AND a.status = io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus.PAUSED
+    """)
+    int resume(
+            @Param("advertisementId") Long advertisementId
+    );
 }

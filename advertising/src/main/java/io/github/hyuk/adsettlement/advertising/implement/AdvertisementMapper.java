@@ -15,6 +15,7 @@ final class AdvertisementMapper {
                 advertisement.getAdvertiserId(),
                 advertisement.getAdvertisementName(),
                 advertisement.getBudgetAmount(),
+                advertisement.getAverageDailyBudget(),
                 advertisement.getImpressionPrice(),
                 advertisement.getConversionPrice(),
                 advertisement.getStatus().name(),
@@ -23,6 +24,9 @@ final class AdvertisementMapper {
                 advertisement.getStartedAt(),
                 advertisement.getExpiredAt(),
                 advertisement.getLandingUrl(),
+                advertisement.getTopics().stream()
+                        .map(String::valueOf)
+                        .collect(Collectors.toCollection(TreeSet::new)),
                 advertisement.getCategories().stream()
                         .map(String::valueOf)
                         .collect(Collectors.toCollection(TreeSet::new))

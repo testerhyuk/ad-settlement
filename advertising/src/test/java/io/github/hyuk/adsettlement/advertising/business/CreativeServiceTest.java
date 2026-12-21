@@ -74,10 +74,10 @@ class CreativeServiceTest {
     private AdvertisementInfo createAdvertisementInfo() {
         return new AdvertisementInfo(
                 10L, 1L, "V",
-                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
+                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(50_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
                 "ACTIVE", "PURCHASE",
                 CREATED_AT, CREATED_AT, CREATED_AT.plusSeconds(86_400),
-                "https://shop.example.com/product", new TreeSet<>()
+                "https://shop.example.com/product", new TreeSet<>(), new TreeSet<>()
         );
     }
 }

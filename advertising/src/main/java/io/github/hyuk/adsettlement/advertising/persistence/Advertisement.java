@@ -2,6 +2,7 @@ package io.github.hyuk.adsettlement.advertising.persistence;
 
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementCategory;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementTopic;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -30,6 +31,8 @@ public class Advertisement {
     private String advertisementName;
     @Column(name = "budget_amount", precision = 19, scale = 2, nullable = false)
     private BigDecimal budgetAmount;
+    @Column(name = "average_daily_budget", precision = 19, nullable = false)
+    private BigDecimal averageDailyBudget;
     @Column(name = "impression_price", precision = 19, nullable = false)
     private BigDecimal impressionPrice;
     @Column(name = "conversion_price", precision = 19, nullable = false)
@@ -48,6 +51,10 @@ public class Advertisement {
     private Instant expiredAt;
     @Column(name = "landing_url", nullable = false, columnDefinition = "TEXT")
     private String landingUrl;
+    @Column(name = "topics", nullable = false)
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Enumerated(EnumType.STRING)
+    private SortedSet<AdvertisementTopic> topics = new TreeSet<>();
     @Column(name = "categories", nullable = false)
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Enumerated(EnumType.STRING)
@@ -55,15 +62,16 @@ public class Advertisement {
 
     public static Advertisement create(
             Long advertiserId, String advertisementName, BigDecimal budgetAmount,
-            BigDecimal impressionPrice, BigDecimal conversionPrice, AdvertisementStatus status,
+            BigDecimal averageDailyBudget, BigDecimal impressionPrice, BigDecimal conversionPrice, AdvertisementStatus status,
             AdvertisementType advertisementType, Instant startedAt, Instant expiredAt, String landingUrl,
-            SortedSet<AdvertisementCategory> categories
+            SortedSet<AdvertisementTopic> topics, SortedSet<AdvertisementCategory> categories
     ) {
         Advertisement advertisement = new Advertisement();
 
         advertisement.advertiserId = advertiserId;
         advertisement.advertisementName = advertisementName;
         advertisement.budgetAmount = budgetAmount;
+        advertisement.averageDailyBudget = averageDailyBudget;
         advertisement.impressionPrice = impressionPrice;
         advertisement.conversionPrice = conversionPrice;
         advertisement.status = status;
@@ -72,6 +80,7 @@ public class Advertisement {
         advertisement.startedAt = startedAt;
         advertisement.expiredAt = expiredAt;
         advertisement.landingUrl = landingUrl;
+        advertisement.topics = topics;
         advertisement.categories = categories;
 
         return advertisement;

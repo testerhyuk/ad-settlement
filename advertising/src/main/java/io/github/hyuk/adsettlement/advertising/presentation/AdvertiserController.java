@@ -49,4 +49,18 @@ public class AdvertiserController {
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+
+    @PostMapping("/api/v1/admin/advertisers/{advertiserId}/block")
+    public ResponseEntity<Void> blockAdvertiser(@PathVariable("advertiserId") Long advertiserId) {
+        advertiserService.blockAdvertiser(advertiserId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/v1/admin/advertisers/{advertiserId}/unblock")
+    public ResponseEntity<Void> unblockAdvertiser(@PathVariable("advertiserId") Long advertiserId) {
+        advertiserService.unblockAdvertiser(advertiserId);
+
+        return ResponseEntity.noContent().build();
+    }
 }

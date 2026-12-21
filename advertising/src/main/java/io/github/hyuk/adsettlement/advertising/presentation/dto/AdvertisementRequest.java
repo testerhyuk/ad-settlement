@@ -19,6 +19,12 @@ public record AdvertisementRequest(
         @Positive
         BigDecimal budgetAmount,
 
+        // 하루에 평균 얼마를 쓸지, 전환 단가 이상
+        @NotNull
+        @Positive
+        @Digits(integer = 19, fraction = 0)
+        BigDecimal averageDailyBudget,
+
         @NotNull
         @Positive
         @Digits(integer = 19, fraction = 0)
@@ -43,6 +49,11 @@ public record AdvertisementRequest(
 
         @NotBlank
         String landingUrl,
+
+        // 광고 주제 1~2개
+        @NotEmpty
+        @Size(max = 2)
+        SortedSet<String> topics,
 
         // 민감 카테고리 목록, 일반 광고는 빈 목록
         @NotNull

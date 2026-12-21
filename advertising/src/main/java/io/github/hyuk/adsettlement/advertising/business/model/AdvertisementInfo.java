@@ -9,6 +9,7 @@ public record AdvertisementInfo(
         Long advertiserId,
         String advertisementName,
         BigDecimal budgetAmount,
+        BigDecimal averageDailyBudget,
         BigDecimal impressionPrice,
         BigDecimal conversionPrice,
         String status,
@@ -17,6 +18,7 @@ public record AdvertisementInfo(
         Instant startedAt,
         Instant expiredAt,
         String landingUrl,
+        SortedSet<String> topics,
         SortedSet<String> categories
 ) {
 }

@@ -7,6 +7,7 @@ public record AdvertiserDetailResponseModel(
         Long advertiserId,
         String advertiserName,
         String businessRegistrationNumber,
+        String status,
         Instant createdAt,
         List<AdvertisementResponseModel> advertisements
 ) {
@@ -18,6 +19,7 @@ public record AdvertiserDetailResponseModel(
                 advertiserInfo.advertiserId(),
                 advertiserInfo.advertiserName(),
                 advertiserInfo.businessRegistrationNumber(),
+                advertiserInfo.status(),
                 advertiserInfo.createdAt(),
                 advertisementInfoList.stream()
                         .map(AdvertisementResponseModel::from)

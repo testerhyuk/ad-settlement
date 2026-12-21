@@ -2,7 +2,9 @@ package io.github.hyuk.adsettlement.advertising.persistence;
 
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementCategory;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementTopic;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertiserStatus;
 import io.github.hyuk.adsettlement.advertising.support.AdvertisementTestApplicationConfig;
 import io.github.hyuk.adsettlement.advertising.support.PostgresTestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
@@ -159,12 +161,14 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         "비활성 광고",
                         new BigDecimal("1000.00"),
                         new BigDecimal("1000.00"),
+                        new BigDecimal("1000.00"),
                         new BigDecimal("100.00"),
                         AdvertisementStatus.PAUSED,
                         AdvertisementType.PURCHASE,
                         now.minusSeconds(3600),
                         now.plusSeconds(3600),
                         "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                         new TreeSet<>()
                 )
         );
@@ -187,12 +191,14 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         "기간 만료 광고",
                         new BigDecimal("1000.00"),
                         new BigDecimal("1000.00"),
+                        new BigDecimal("1000.00"),
                         new BigDecimal("100.00"),
                         AdvertisementStatus.ACTIVE,
                         AdvertisementType.PURCHASE,
                         now.minusSeconds(7200),
                         now.minusSeconds(3600),
                         "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                         new TreeSet<>()
                 )
         );
@@ -215,12 +221,14 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         "집행 예정 광고",
                         new BigDecimal("1000.00"),
                         new BigDecimal("1000.00"),
+                        new BigDecimal("1000.00"),
                         new BigDecimal("100.00"),
                         AdvertisementStatus.ACTIVE,
                         AdvertisementType.PURCHASE,
                         now.plusSeconds(3600),
                         now.plusSeconds(7200),
                         "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                         new TreeSet<>()
                 )
         );
@@ -347,12 +355,14 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         "다른 광고주의 광고",
                         new BigDecimal("1000"),
                         new BigDecimal("1000"),
+                        new BigDecimal("1000"),
                         new BigDecimal("100.00"),
                         AdvertisementStatus.ACTIVE,
                         AdvertisementType.SIGN_UP,
                         now.minusSeconds(3600),
                         now.plusSeconds(3600),
                         "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                         new TreeSet<>()
                 )
         );
@@ -377,12 +387,14 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                         "카테고리 광고",
                         new BigDecimal("1000"),
                         new BigDecimal("1000"),
+                        new BigDecimal("1000"),
                         new BigDecimal("100.00"),
                         AdvertisementStatus.ACTIVE,
                         AdvertisementType.SIGN_UP,
                         now.minusSeconds(3600),
                         now.plusSeconds(3600),
                         "https://example.com",
+                        new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                         new TreeSet<>(List.of(AdvertisementCategory.WEIGHT_LOSS, AdvertisementCategory.COSMETIC_PROCEDURES))
                 )
         ).getAdvertisementId();
@@ -414,6 +426,102 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
         assertThat(found.getCategories()).isEmpty();
     }
 
+    @Test
+    @DisplayName("주제와 평균 일일예산을 저장하고 그대로 읽어 온다")
+    void saveTopicsAndAverageDailyBudget() {
+        // given
+        Long advertisementId = saveWithBudget("주제 광고", "2000");
+
+        entityManager.flush();
+        entityManager.clear();
+
+        // when
+        Advertisement found = advertisementRepository.findById(advertisementId).orElseThrow();
+
+        // then
+        assertThat(found.getTopics()).containsExactly(AdvertisementTopic.GENERAL);
+        assertThat(found.getAverageDailyBudget()).isEqualByComparingTo("1000");
+    }
+
+    // ===== 광고 중지, 해제, 재개 / 광고주 차단 =====
+
+    @Test
+    @DisplayName("광고를 중지하면 후보에서 빠지고, 해제하면 PAUSED, 재개하면 다시 후보가 된다")
+    void banUnbanResume() {
+        // given
+        Long advertisementId = saveWithBudget("중지할 광고", "1000");
+
+        // when & then: 중지
+        assertThat(advertisementRepository.ban(advertisementId)).isEqualTo(1);
+        assertThat(findStatus(advertisementId)).isEqualTo(AdvertisementStatus.BANNED);
+        assertThat(advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT)).isEmpty();
+
+        // when & then: 해제
+        assertThat(advertisementRepository.unban(advertisementId)).isEqualTo(1);
+        assertThat(findStatus(advertisementId)).isEqualTo(AdvertisementStatus.PAUSED);
+        assertThat(advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT)).isEmpty();
+
+        // when & then: 재개
+        assertThat(advertisementRepository.resume(advertisementId)).isEqualTo(1);
+        assertThat(findStatus(advertisementId)).isEqualTo(AdvertisementStatus.ACTIVE);
+        assertThat(advertisementRepository.findCandidates(now, PURCHASE_MAX_BILLING_COUNT)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("BANNED 광고는 재개되지 않고, 과금 실패 정지로 덮어써지지도 않는다")
+    void bannedIsNotOverwritten() {
+        // given
+        Long advertisementId = saveWithBudget("중지된 광고", "1000");
+        advertisementRepository.ban(advertisementId);
+
+        // when & then
+        assertThat(advertisementRepository.resume(advertisementId)).isZero();
+        assertThat(advertisementRepository.suspend(advertisementId)).isZero();
+        assertThat(findStatus(advertisementId)).isEqualTo(AdvertisementStatus.BANNED);
+    }
+
+    @Test
+    @DisplayName("SUSPENDED 광고는 중지 해제나 재개로 풀리지 않는다")
+    void suspendedIsNotReleased() {
+        // given
+        Long advertisementId = saveWithBudget("과금 실패 광고", "1000");
+        advertisementRepository.suspend(advertisementId);
+
+        // when & then
+        assertThat(advertisementRepository.unban(advertisementId)).isZero();
+        assertThat(advertisementRepository.resume(advertisementId)).isZero();
+        assertThat(findStatus(advertisementId)).isEqualTo(AdvertisementStatus.SUSPENDED);
+    }
+
+    @Test
+    @DisplayName("광고주는 ACTIVE로 등록되고, 차단과 해제가 DB에 저장된다")
+    void blockAndUnblockAdvertiser() {
+        // given
+        assertThat(findAdvertiser().getStatus()).isEqualTo(AdvertiserStatus.ACTIVE);
+
+        // when & then: 차단
+        findAdvertiser().block();
+        assertThat(findAdvertiser().getStatus()).isEqualTo(AdvertiserStatus.BLOCKED);
+
+        // when & then: 해제
+        findAdvertiser().unblock();
+        assertThat(findAdvertiser().getStatus()).isEqualTo(AdvertiserStatus.ACTIVE);
+    }
+
+    private Advertiser findAdvertiser() {
+        entityManager.flush();
+        entityManager.clear();
+
+        return advertiserRepository.findById(advertiser.getAdvertiserId()).orElseThrow();
+    }
+
+    private AdvertisementStatus findStatus(Long advertisementId) {
+        entityManager.flush();
+        entityManager.clear();
+
+        return advertisementRepository.findById(advertisementId).orElseThrow().getStatus();
+    }
+
     private Long saveWithBudget(String name, String budget) {
         return advertisementRepository.save(
                 createAdvertisement(name, budget, "1000", AdvertisementType.SIGN_UP)
@@ -440,6 +548,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                 advertiser.getAdvertiserId(),
                 name,
                 new BigDecimal(budget),
+                new BigDecimal("1000"),
                 new BigDecimal(impressionPrice),
                 new BigDecimal("100.00"),
                 AdvertisementStatus.ACTIVE,
@@ -447,6 +556,7 @@ class AdvertisementRepositoryTest extends PostgresTestContainerConfig {
                 now.minusSeconds(3600),
                 now.plusSeconds(3600),
                 "https://example.com",
+                new TreeSet<>(List.of(AdvertisementTopic.GENERAL)),
                 new TreeSet<>()
         );
     }

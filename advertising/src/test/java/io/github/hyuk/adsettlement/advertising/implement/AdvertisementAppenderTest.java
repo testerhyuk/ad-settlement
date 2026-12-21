@@ -7,6 +7,7 @@ import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementTyp
 import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementCategory;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementTopic;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,7 +37,7 @@ class AdvertisementAppenderTest {
     private AdvertisementAppender advertisementAppender;
 
     @Test
-    @DisplayName("문자열로 받은 상태·타입·카테고리를 enum으로 바꿔 저장한다")
+    @DisplayName("문자열로 받은 상태·타입·주제·카테고리를 enum으로 바꿔 저장한다")
     void append() {
         // given
         when(advertisementRepository.save(any(Advertisement.class)))
@@ -53,6 +54,12 @@ class AdvertisementAppenderTest {
                 new TreeSet<>(List.of(AdvertisementCategory.ALCOHOL, AdvertisementCategory.DATING)),
                 captor.getValue().getCategories()
         );
+        assertEquals(
+                new TreeSet<>(List.of(AdvertisementTopic.SPORTS, AdvertisementTopic.GAME)),
+                captor.getValue().getTopics()
+        );
+        assertEquals(BigDecimal.valueOf(50_000), info.averageDailyBudget());
+        assertEquals(new TreeSet<>(List.of("GAME", "SPORTS")), info.topics());
         assertEquals("ACTIVE", info.status());
         assertEquals("PURCHASE", info.advertisementType());
         assertEquals(new TreeSet<>(List.of("ALCOHOL", "DATING")), info.categories());
@@ -108,10 +115,10 @@ class AdvertisementAppenderTest {
     private AdvertisementInfo append(String status, String type, SortedSet<String> categories) {
         return advertisementAppender.append(
                 1L, "V",
-                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
+                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(50_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
                 status, type,
                 Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-31T23:59:59Z"),
-                "https://shop.example.com/product", categories
+                "https://shop.example.com/product", new TreeSet<>(List.of("SPORTS", "GAME")), categories
         );
     }
 }
