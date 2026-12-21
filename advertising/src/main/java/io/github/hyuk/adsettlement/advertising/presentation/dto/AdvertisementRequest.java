@@ -7,10 +7,6 @@ import java.time.Instant;
 import java.util.SortedSet;
 
 public record AdvertisementRequest(
-        @NotNull
-        @Positive
-        Long advertiserId,
-
         @NotBlank
         @Size(max = 100)
         String advertisementName,

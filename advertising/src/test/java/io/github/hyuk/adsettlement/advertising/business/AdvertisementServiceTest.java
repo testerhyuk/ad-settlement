@@ -6,6 +6,7 @@ import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementRespo
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserInfo;
 import io.github.hyuk.adsettlement.advertising.business.model.CreativeInfo;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertisementOwnerMismatchException;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserBlockedException;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateAdvertisementNameException;
@@ -162,7 +163,7 @@ class AdvertisementServiceTest {
                 ));
 
         // when
-        AdvertisementDetailResponseModel response = advertisementService.getAdvertisement(10L);
+        AdvertisementDetailResponseModel response = advertisementService.getAdvertisement(10L, 1L);
 
         // then
         assertEquals(10L, response.advertisementId());
@@ -197,7 +198,7 @@ class AdvertisementServiceTest {
                 .thenReturn(List.of());
 
         // when
-        AdvertisementDetailResponseModel response = advertisementService.getAdvertisement(10L);
+        AdvertisementDetailResponseModel response = advertisementService.getAdvertisement(10L, 1L);
 
         // then
         assertTrue(response.creatives().isEmpty());
@@ -213,7 +214,7 @@ class AdvertisementServiceTest {
         // when & then
         assertThrows(
                 AdvertisementNotFoundException.class,
-                () -> advertisementService.getAdvertisement(999L)
+                () -> advertisementService.getAdvertisement(999L, 1L)
         );
 
         verifyNoInteractions(creativeReader);
@@ -297,16 +298,38 @@ class AdvertisementServiceTest {
     @Test
     @DisplayName("광고 중지, 해제, 재개는 광고 ID를 Updater에 넘긴다")
     void changeStatus() {
+        // given
+        when(advertisementReader.getAdvertisement(12L)).thenReturn(createAdvertisementInfo(12L));
+
         // when
         advertisementService.banAdvertisement(10L);
         advertisementService.unbanAdvertisement(11L);
-        advertisementService.resumeAdvertisement(12L);
+        advertisementService.resumeAdvertisement(12L, 1L);
 
         // then
         verify(advertisementUpdater).ban(10L);
         verify(advertisementUpdater).unban(11L);
         verify(advertisementUpdater).resume(12L);
         verifyNoMoreInteractions(advertisementUpdater);
+    }
+
+    @Test
+    @DisplayName("남의 광고를 조회하거나 재개하면 예외가 나고 상태를 바꾸지 않는다")
+    void accessOtherAdvertisersAdvertisement() {
+        // given
+        when(advertisementReader.getAdvertisement(10L)).thenReturn(createAdvertisementInfo(10L));
+
+        // when & then
+        assertThrows(
+                AdvertisementOwnerMismatchException.class,
+                () -> advertisementService.getAdvertisement(10L, 2L)
+        );
+        assertThrows(
+                AdvertisementOwnerMismatchException.class,
+                () -> advertisementService.resumeAdvertisement(10L, 2L)
+        );
+
+        verifyNoInteractions(creativeReader, advertisementUpdater);
     }
 
     private AdvertisementResponseModel registerAdvertisement(Long advertiserId) {

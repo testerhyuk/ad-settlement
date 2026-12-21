@@ -41,13 +41,14 @@ class CreativeControllerTest {
     @Test
     @DisplayName("소재 등록 성공 시 201 Created 반환")
     void register() throws Exception {
-        when(creativeService.register(10L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png"))
+        when(creativeService.register(10L, 1L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png"))
                 .thenReturn(new CreativeResponseModel(
                         100L, 10L, "BANNER", "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png",
                         Instant.parse("2026-12-15T09:00:00Z")
                 ));
 
         mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/creatives", 10L)
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCreativeRequestJson()))
                 .andExpect(status().isCreated())
@@ -58,16 +59,17 @@ class CreativeControllerTest {
                 .andExpect(jsonPath("$.imageUrl").value("https://cdn.example.com/a.png"))
                 .andExpect(jsonPath("$.createdAt").exists());
 
-        verify(creativeService).register(10L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png");
+        verify(creativeService).register(10L, 1L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png");
     }
 
     @Test
     @DisplayName("잘못된 소재 크기면 400 Bad Request 반환")
     void registerWithInvalidSize() throws Exception {
-        when(creativeService.register(anyLong(), anyString(), anyString()))
+        when(creativeService.register(anyLong(), anyLong(), anyString(), anyString()))
                 .thenThrow(new InvalidCreativeSizeException("잘못된 소재 크기입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/creatives", 10L)
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCreativeRequestJson().replace("MEDIUM_RECTANGLE", "300x250")))
                 .andExpect(status().isBadRequest())
@@ -77,10 +79,11 @@ class CreativeControllerTest {
     @Test
     @DisplayName("존재하지 않는 광고에 소재를 등록하면 404 반환")
     void registerWithNotFoundAdvertisement() throws Exception {
-        when(creativeService.register(anyLong(), anyString(), anyString()))
+        when(creativeService.register(anyLong(), anyLong(), anyString(), anyString()))
                 .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다. advertisementId=999"));
 
         mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/creatives", 999L)
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCreativeRequestJson()))
                 .andExpect(status().isNotFound())
@@ -119,10 +122,11 @@ class CreativeControllerTest {
 
     private void assertBadRequest(String request) throws Exception {
         mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/creatives", 10L)
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isBadRequest());
 
-        verify(creativeService, never()).register(anyLong(), anyString(), anyString());
+        verify(creativeService, never()).register(anyLong(), anyLong(), anyString(), anyString());
     }
 }

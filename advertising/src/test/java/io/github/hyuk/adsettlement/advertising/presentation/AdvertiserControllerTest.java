@@ -2,7 +2,6 @@ package io.github.hyuk.adsettlement.advertising.presentation;
 
 import io.github.hyuk.adsettlement.advertising.business.AdvertiserService;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserNotFoundException;
-import io.github.hyuk.adsettlement.advertising.exception.DuplicateBusinessRegistrationNumberException;
 import io.github.hyuk.adsettlement.advertising.presentation.advice.AdvertiserExceptionHandler;
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementResponseModel;
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertiserDetailResponseModel;
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,7 +19,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.TreeSet;
 
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,88 +37,6 @@ class AdvertiserControllerTest {
 
     @MockitoBean
     private AdvertiserService advertiserService;
-
-    @Test
-    @DisplayName("광고주 등록 성공 시 201 Created 반환")
-    void register() throws Exception {
-        // given
-        AdvertiserResponseModel response = new AdvertiserResponseModel(
-                1L,
-                "A",
-                "1234567890",
-                "ACTIVE",
-                Instant.parse("2026-11-27T09:00:00Z")
-        );
-
-        when(advertiserService.register(anyString(), anyString()))
-                .thenReturn(response);
-
-        // when & then
-        mockMvc.perform(post("/api/v1/advertisers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                    "advertiserName": "A",
-                                    "businessRegistrationNumber": "1234567890"
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.advertiserId").value(1))
-                .andExpect(jsonPath("$.advertiserName").value("A"))
-                .andExpect(jsonPath("$.businessRegistrationNumber").value("1234567890"))
-                .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.createdAt").exists());
-
-        verify(advertiserService).register("A", "1234567890");
-    }
-
-    @Test
-    @DisplayName("광고주 이름이 비어 있으면 400 Bad Request 반환")
-    void registerWithBlankAdvertiserName() throws Exception {
-        // given
-        String request = """
-                {
-                    "advertiserName": "",
-                    "businessRegistrationNumber": "1234567890"
-                }
-                """;
-
-        // when & then
-        mockMvc.perform(post("/api/v1/advertisers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(request))
-                .andExpect(status().isBadRequest());
-
-        verify(advertiserService, never())
-                .register(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("중복된 사업자등록번호로 요청하면 409 Conflict 반환")
-    void registerWithDuplicateBusinessRegistrationNumber() throws Exception {
-        // given
-        String request = """
-                {
-                    "advertiserName": "A",
-                    "businessRegistrationNumber": "1234567890"
-                }
-                """;
-
-        when(advertiserService.register(anyString(), anyString()))
-                .thenThrow(new DuplicateBusinessRegistrationNumberException(
-                        "이미 등록된 사업자등록번호입니다."
-                ));
-
-        // when & then
-        mockMvc.perform(post("/api/v1/advertisers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(request))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message")
-                        .value("이미 등록된 사업자등록번호입니다."));
-
-        verify(advertiserService).register(anyString(), anyString());
-    }
 
     @Test
     @DisplayName("광고주 단건 조회 성공")

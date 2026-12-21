@@ -86,8 +86,10 @@ public class AdvertisementService {
     }
 
     @Transactional(readOnly = true)
-    public AdvertisementDetailResponseModel getAdvertisement(Long advertisementId) {
+    public AdvertisementDetailResponseModel getAdvertisement(Long advertisementId, Long advertiserId) {
         AdvertisementInfo advertisementInfo = advertisementReader.getAdvertisement(advertisementId);
+
+        advertisementValidator.validateOwnedBy(advertisementInfo, advertiserId);
 
         AdvertiserInfo advertiserInfo = advertiserReader.getById(advertisementInfo.advertiserId());
 
@@ -114,7 +116,11 @@ public class AdvertisementService {
 
     // 일시 중지된 광고 재개
     @Transactional
-    public void resumeAdvertisement(Long advertisementId) {
+    public void resumeAdvertisement(Long advertisementId, Long advertiserId) {
+        AdvertisementInfo advertisementInfo = advertisementReader.getAdvertisement(advertisementId);
+
+        advertisementValidator.validateOwnedBy(advertisementInfo, advertiserId);
+
         advertisementUpdater.resume(advertisementId);
 
         log.info("광고 재개. advertisementId={}", advertisementId);

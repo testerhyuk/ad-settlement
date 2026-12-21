@@ -37,8 +37,11 @@ public class AdPlacementService {
     }
 
     @Transactional(readOnly = true)
-    public AdPlacementDetailResponseModel getAdPlacement(Long adPlacementId) {
+    public AdPlacementDetailResponseModel getAdPlacement(Long adPlacementId, Long publisherId) {
         AdPlacementInfo adPlacementInfo = adPlacementReader.getAdPlacement(adPlacementId);
+
+        adPlacementValidator.validateOwnedBy(adPlacementInfo, publisherId);
+
         PublisherInfo publisherInfo = publisherReader.getById(adPlacementInfo.publisherId());
 
         return AdPlacementDetailResponseModel.from(adPlacementInfo, publisherInfo);

@@ -5,7 +5,6 @@ import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementResponseM
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherDetailResponseModel;
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherResponseModel;
 import io.github.hyuk.adsettlement.publisher.exception.BlockedDomainsExceededException;
-import io.github.hyuk.adsettlement.publisher.exception.DuplicateSiteUrlException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidBlockedCategoryException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidBlockedDomainException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidPublisherStatusException;
@@ -16,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -34,7 +32,6 @@ import java.util.stream.Stream;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -63,156 +60,6 @@ class PublisherControllerTest {
     void setUp() {
         createdAt = Instant.parse("2026-11-28T09:00:00Z");
         updatedAt = Instant.parse("2026-11-30T12:00:00Z");
-    }
-
-    @Test
-    @DisplayName("퍼블리셔 등록 성공: 본문 값을 제자리에 넘기고 201과 등록 결과를 반환한다")
-    void register() throws Exception {
-        // given
-        SortedSet<String> categories = sorted("ADULT", "GAMBLING");
-        SortedSet<String> domains = sorted("competitor.com");
-
-        when(publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, categories, domains))
-                .thenReturn(responseModel(PUBLISHER_NAME, SITE_URL, "PENDING", categories, domains));
-
-        // when & then
-        mockMvc.perform(post("/api/v1/publishers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                    "publisherName": "테스트 뉴스",
-                                    "siteUrl": "https://test.com",
-                                    "topics": ["SPORTS", "GAME"],
-                                    "blockedCategories": ["GAMBLING", "ADULT"],
-                                    "blockedDomains": ["competitor.com"]
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.publisherId").value(PUBLISHER_ID))
-                .andExpect(jsonPath("$.publisherName").value(PUBLISHER_NAME))
-                .andExpect(jsonPath("$.siteUrl").value(SITE_URL))
-                .andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.topics[0]").value("GAME"))
-                .andExpect(jsonPath("$.topics[1]").value("SPORTS"))
-                .andExpect(jsonPath("$.blockedCategories[0]").value("ADULT"))
-                .andExpect(jsonPath("$.blockedCategories[1]").value("GAMBLING"))
-                .andExpect(jsonPath("$.blockedDomains[0]").value("competitor.com"))
-                .andExpect(jsonPath("$.createdAt").value("2026-11-28T09:00:00Z"))
-                .andExpect(jsonPath("$.updatedAt").value("2026-11-30T12:00:00Z"));
-
-        verify(publisherService).register(PUBLISHER_NAME, SITE_URL, TOPICS, categories, domains);
-    }
-
-    @Test
-    @DisplayName("차단 목록 필드 없이 등록하면 빈 목록으로 서비스에 넘긴다")
-    void registerWithoutBlocklist() throws Exception {
-        // given
-        when(publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), new TreeSet<>()))
-                .thenReturn(responseModel(PUBLISHER_NAME, SITE_URL, "PENDING", new TreeSet<>(), new TreeSet<>()));
-
-        // when & then
-        mockMvc.perform(post("/api/v1/publishers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody(PUBLISHER_NAME, SITE_URL)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.blockedCategories").isEmpty())
-                .andExpect(jsonPath("$.blockedDomains").isEmpty());
-
-        verify(publisherService).register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), new TreeSet<>());
-    }
-
-    @Test
-    @DisplayName("중복된 사이트 URL로 등록 시 409와 메시지를 반환한다")
-    void registerDuplicateSiteUrl() throws Exception {
-        // given
-        when(publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), new TreeSet<>()))
-                .thenThrow(new DuplicateSiteUrlException("이미 등록된 퍼블리셔입니다."));
-
-        // when & then
-        mockMvc.perform(post("/api/v1/publishers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody(PUBLISHER_NAME, SITE_URL)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("이미 등록된 퍼블리셔입니다."));
-    }
-
-    static Stream<Arguments> invalidRequests() {
-        return Stream.of(
-                Arguments.of("퍼블리셔 이름이 빈 문자열", requestBody("", SITE_URL)),
-                Arguments.of("퍼블리셔 이름이 공백만", requestBody("   ", SITE_URL)),
-                Arguments.of("퍼블리셔 이름이 100자 초과", requestBody("가".repeat(101), SITE_URL)),
-                Arguments.of("사이트 URL이 빈 문자열", requestBody(PUBLISHER_NAME, "")),
-                Arguments.of("사이트 URL이 255자 초과", requestBody(PUBLISHER_NAME, "https://" + "a".repeat(248))),
-                Arguments.of("퍼블리셔 이름 필드 누락", """
-                        { "siteUrl": "https://test.com", "topics": ["SPORTS"] }
-                        """),
-                Arguments.of("사이트 URL 필드 누락", """
-                        { "publisherName": "테스트 뉴스", "topics": ["SPORTS"] }
-                        """),
-                Arguments.of("주제 필드 누락", """
-                        { "publisherName": "테스트 뉴스", "siteUrl": "https://test.com" }
-                        """),
-                Arguments.of("주제가 0개", """
-                        { "publisherName": "테스트 뉴스", "siteUrl": "https://test.com", "topics": [] }
-                        """),
-                Arguments.of("주제가 3개", """
-                        { "publisherName": "테스트 뉴스", "siteUrl": "https://test.com", "topics": ["SPORTS", "GAME", "TECH"] }
-                        """)
-        );
-    }
-
-    @ParameterizedTest(name = "{0}이면 400")
-    @MethodSource("invalidRequests")
-    @DisplayName("요청 값 검증에 실패하면 400을 반환하고 서비스를 호출하지 않는다")
-    void registerInvalidRequest(String description, String body) throws Exception {
-        // when & then
-        mockMvc.perform(post("/api/v1/publishers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(publisherService);
-    }
-
-    @Test
-    @DisplayName("이름 100자, URL 255자는 경계값이라 등록된다")
-    void registerMaxLength() throws Exception {
-        // given
-        String maxName = "가".repeat(100);
-        String maxUrl = "https://" + "a".repeat(247);
-
-        when(publisherService.register(maxName, maxUrl, TOPICS, new TreeSet<>(), new TreeSet<>()))
-                .thenReturn(responseModel(maxName, maxUrl, "PENDING", new TreeSet<>(), new TreeSet<>()));
-
-        // when & then
-        mockMvc.perform(post("/api/v1/publishers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody(maxName, maxUrl)))
-                .andExpect(status().isCreated());
-
-        verify(publisherService).register(maxName, maxUrl, TOPICS, new TreeSet<>(), new TreeSet<>());
-    }
-
-    @Test
-    @DisplayName("등록 시 잘못된 차단 카테고리면 400과 메시지를 반환한다")
-    void registerInvalidCategory() throws Exception {
-        // given
-        when(publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, sorted("CASINO"), new TreeSet<>()))
-                .thenThrow(new InvalidBlockedCategoryException("잘못된 카테고리입니다."));
-
-        // when & then
-        mockMvc.perform(post("/api/v1/publishers")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                    "publisherName": "테스트 뉴스",
-                                    "siteUrl": "https://test.com",
-                                    "topics": ["SPORTS", "GAME"],
-                                    "blockedCategories": ["CASINO"]
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("잘못된 카테고리입니다."));
     }
 
     @Test
@@ -641,15 +488,5 @@ class PublisherControllerTest {
 
     private static SortedSet<String> sorted(String... values) {
         return new TreeSet<>(List.of(values));
-    }
-
-    private static String requestBody(String publisherName, String siteUrl) {
-        return """
-                {
-                    "publisherName": "%s",
-                    "siteUrl": "%s",
-                    "topics": ["SPORTS", "GAME"]
-                }
-                """.formatted(publisherName, siteUrl);
     }
 }

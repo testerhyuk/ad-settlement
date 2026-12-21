@@ -20,6 +20,19 @@ spring:
       pool:
         size: 2
 
+server:
+  servlet:
+    session:
+      cookie:
+        # 다른 사이트가 내 로그인 상태로 요청을 보내지 못하게 한다
+        same-site: lax
+
+account:
+  admin:
+    # 관리자 계정이 없을 때만 이 값으로 만든다. 비어 있으면 만들지 않는다
+    login-id: ${ADMIN_LOGIN_ID:}
+    password: ${ADMIN_PASSWORD:}
+
 bidding:
   ranking:
     expected-conversions-per-thousand-impressions: 0.6

@@ -1,5 +1,7 @@
 package io.github.hyuk.adsettlement.advertising.implement;
 
+import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertisementOwnerMismatchException;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementStatusException;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementTopicException;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAverageDailyBudgetException;
@@ -20,6 +22,15 @@ public class AdvertisementValidator {
             AdvertisementStatus.SUSPENDED.name(),
             AdvertisementStatus.BANNED.name()
     );
+
+    public void validateOwnedBy(AdvertisementInfo advertisementInfo, Long advertiserId) {
+        if (!advertisementInfo.advertiserId().equals(advertiserId)) {
+            throw new AdvertisementOwnerMismatchException(
+                    "해당 광고주의 광고가 아닙니다. advertiserId=" + advertiserId
+                            + ", advertisementId=" + advertisementInfo.advertisementId()
+            );
+        }
+    }
 
     public void validateTopics(SortedSet<String> topics) {
         if (topics.isEmpty() || topics.size() > MAX_TOPICS) {

@@ -7,6 +7,7 @@ import io.github.hyuk.adsettlement.advertising.business.model.CreativeResponseMo
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotBannedException;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotPausedException;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertisementOwnerMismatchException;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertiserBlockedException;
 import io.github.hyuk.adsettlement.advertising.exception.DuplicateAdvertisementNameException;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementCategoryException;
@@ -82,6 +83,7 @@ class AdvertisementControllerTest {
         whenRegister().thenReturn(response);
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()))
                 .andExpect(status().isCreated())
@@ -122,6 +124,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new InvalidAdvertisementStatusException("잘못된 광고 상태값입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()
                                 .replace("\"status\": \"ACTIVE\"", "\"status\": \"INVALID\"")))
@@ -135,6 +138,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new InvalidAdvertisementTypeException("잘못된 광고 타입입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()
                                 .replace("\"advertisementType\": \"PURCHASE\"", "\"advertisementType\": \"INVALID\"")))
@@ -148,6 +152,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new InvalidAdvertisementCategoryException("잘못된 광고 카테고리입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()
                                 .replace("\"categories\": [\"ALCOHOL\"]", "\"categories\": [\"FASHION\"]")))
@@ -171,6 +176,7 @@ class AdvertisementControllerTest {
         ));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()
                                 .replace("\"categories\": [\"ALCOHOL\"]", "\"categories\": []")))
@@ -198,6 +204,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new DuplicateAdvertisementNameException("이미 등록된 광고입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()))
                 .andExpect(status().isConflict())
@@ -233,9 +240,10 @@ class AdvertisementControllerTest {
                 ))
         );
 
-        when(advertisementService.getAdvertisement(10L)).thenReturn(response);
+        when(advertisementService.getAdvertisement(10L, 1L)).thenReturn(response);
 
-        mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 10L))
+        mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 10L)
+                        .requestAttr("advertiserId", 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.advertisementId").value(10))
                 .andExpect(jsonPath("$.advertiserId").value(1))
@@ -260,20 +268,21 @@ class AdvertisementControllerTest {
                 .andExpect(jsonPath("$.creatives[0].size").value("MEDIUM_RECTANGLE"))
                 .andExpect(jsonPath("$.creatives[0].imageUrl").value("https://cdn.example.com/a.png"));
 
-        verify(advertisementService).getAdvertisement(10L);
+        verify(advertisementService).getAdvertisement(10L, 1L);
     }
 
     @Test
     @DisplayName("존재하지 않는 광고 조회 시 404 반환")
     void getAdvertisementNotFound() throws Exception {
-        when(advertisementService.getAdvertisement(999L))
+        when(advertisementService.getAdvertisement(999L, 1L))
                 .thenThrow(new AdvertisementNotFoundException("존재하지 않는 광고입니다. advertisementId=999"));
 
-        mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 999L))
+        mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 999L)
+                        .requestAttr("advertiserId", 1L))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("존재하지 않는 광고입니다. advertisementId=999"));
 
-        verify(advertisementService).getAdvertisement(999L);
+        verify(advertisementService).getAdvertisement(999L, 1L);
     }
 
     @Test
@@ -364,6 +373,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new InvalidAdvertisementTopicException("잘못된 광고 주제입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()))
                 .andExpect(status().isBadRequest())
@@ -376,6 +386,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new InvalidAverageDailyBudgetException("평균 일일예산은 전환 단가 이상이어야 합니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()))
                 .andExpect(status().isBadRequest())
@@ -388,6 +399,7 @@ class AdvertisementControllerTest {
         whenRegister().thenThrow(new AdvertiserBlockedException("차단된 광고주입니다."));
 
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validAdvertisementRequestJson()))
                 .andExpect(status().isConflict())
@@ -401,12 +413,13 @@ class AdvertisementControllerTest {
                 .andExpect(status().isNoContent());
         mockMvc.perform(post("/api/v1/admin/advertisements/{advertisementId}/unban", 11L))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/resume", 12L))
+        mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/resume", 12L)
+                        .requestAttr("advertiserId", 1L))
                 .andExpect(status().isNoContent());
 
         verify(advertisementService).banAdvertisement(10L);
         verify(advertisementService).unbanAdvertisement(11L);
-        verify(advertisementService).resumeAdvertisement(12L);
+        verify(advertisementService).resumeAdvertisement(12L, 1L);
     }
 
     @Test
@@ -417,14 +430,32 @@ class AdvertisementControllerTest {
         doThrow(new AdvertisementNotBannedException("약관 위반으로 중지된 광고가 아닙니다."))
                 .when(advertisementService).unbanAdvertisement(10L);
         doThrow(new AdvertisementNotPausedException("일시 중지된 광고가 아닙니다."))
-                .when(advertisementService).resumeAdvertisement(10L);
+                .when(advertisementService).resumeAdvertisement(10L, 1L);
 
         mockMvc.perform(post("/api/v1/admin/advertisements/{advertisementId}/ban", 999L))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/v1/admin/advertisements/{advertisementId}/unban", 10L))
                 .andExpect(status().isConflict());
-        mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/resume", 10L))
+        mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/resume", 10L)
+                        .requestAttr("advertiserId", 1L))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("남의 광고를 조회하거나 재개하면 403 반환")
+    void accessOtherAdvertisersAdvertisement() throws Exception {
+        when(advertisementService.getAdvertisement(10L, 2L))
+                .thenThrow(new AdvertisementOwnerMismatchException("해당 광고주의 광고가 아닙니다."));
+        doThrow(new AdvertisementOwnerMismatchException("해당 광고주의 광고가 아닙니다."))
+                .when(advertisementService).resumeAdvertisement(10L, 2L);
+
+        mockMvc.perform(get("/api/v1/advertisements/{advertisementId}", 10L)
+                        .requestAttr("advertiserId", 2L))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("해당 광고주의 광고가 아닙니다."));
+        mockMvc.perform(post("/api/v1/advertisements/{advertisementId}/resume", 10L)
+                        .requestAttr("advertiserId", 2L))
+                .andExpect(status().isForbidden());
     }
 
     private org.mockito.stubbing.OngoingStubbing<AdvertisementResponseModel> whenRegister() {
@@ -436,7 +467,6 @@ class AdvertisementControllerTest {
     private String validAdvertisementRequestJson() {
         return """
                 {
-                    "advertiserId": 1,
                     "advertisementName": "V",
                     "budgetAmount": 1000000,
                     "averageDailyBudget": 50000,
@@ -455,6 +485,7 @@ class AdvertisementControllerTest {
 
     private void assertBadRequest(String request) throws Exception {
         mockMvc.perform(post("/api/v1/advertisements")
+                        .requestAttr("advertiserId", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isBadRequest());
