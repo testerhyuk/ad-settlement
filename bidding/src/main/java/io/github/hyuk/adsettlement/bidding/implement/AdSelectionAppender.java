@@ -1,7 +1,7 @@
 package io.github.hyuk.adsettlement.bidding.implement;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
-import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
 import io.github.hyuk.adsettlement.bidding.persistence.AdSelection;
 import io.github.hyuk.adsettlement.bidding.persistence.AdSelectionRepository;
 import lombok.RequiredArgsConstructor;

@@ -1,6 +1,8 @@
-package io.github.hyuk.adsettlement.bidding.business.ranking;
+package io.github.hyuk.adsettlement.bidding.implement;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.business.properties.BiddingRankingProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

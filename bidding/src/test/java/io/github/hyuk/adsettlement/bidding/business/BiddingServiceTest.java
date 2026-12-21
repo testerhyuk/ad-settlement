@@ -4,8 +4,8 @@ import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
-import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRanker;
-import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.implement.AdvertisementRanker;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
 import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,4 @@
-package io.github.hyuk.adsettlement.bidding.business.ranking;
+package io.github.hyuk.adsettlement.bidding.business.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

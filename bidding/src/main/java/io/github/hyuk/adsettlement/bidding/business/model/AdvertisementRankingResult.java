@@ -1,6 +1,4 @@
-package io.github.hyuk.adsettlement.bidding.business.ranking;
-
-import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
+package io.github.hyuk.adsettlement.bidding.business.model;
 
 import java.math.BigDecimal;
 

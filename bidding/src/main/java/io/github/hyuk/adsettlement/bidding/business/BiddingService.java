@@ -5,8 +5,8 @@ import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelection
 import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementQueryResponse;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
-import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRanker;
-import io.github.hyuk.adsettlement.bidding.business.ranking.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.implement.AdvertisementRanker;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
 import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
