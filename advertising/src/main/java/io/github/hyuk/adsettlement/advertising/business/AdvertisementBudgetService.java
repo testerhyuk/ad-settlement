@@ -37,7 +37,7 @@ public class AdvertisementBudgetService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                log.info("advertisement budget restored. advertisementId={}, restoreAmount={}",
+                log.info("광고 예산 복구. advertisementId={}, restoreAmount={}",
                         advertisementId, restoreAmount);
             }
         });

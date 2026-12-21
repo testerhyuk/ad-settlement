@@ -74,7 +74,7 @@ public class AdvertisementService {
                 categories
         );
 
-        log.info("advertisement registered. advertisementId={}, advertiserId={}, advertisementType={}, status={}, "
+        log.info("광고 등록. advertisementId={}, advertiserId={}, advertisementType={}, status={}, "
                         + "budgetAmount={}, averageDailyBudget={}, impressionPrice={}, conversionPrice={}, topics={}, categories={}",
                 advertisementInfo.advertisementId(), advertisementInfo.advertiserId(),
                 advertisementInfo.advertisementType(), advertisementInfo.status(),
@@ -101,7 +101,7 @@ public class AdvertisementService {
     public void banAdvertisement(Long advertisementId) {
         advertisementUpdater.ban(advertisementId);
 
-        log.info("advertisement banned. advertisementId={}", advertisementId);
+        log.info("광고 중지. advertisementId={}", advertisementId);
     }
 
     // 광고 중지 해제 (관리자). 바로 노출되지 않게 PAUSED로 돌린다
@@ -109,7 +109,7 @@ public class AdvertisementService {
     public void unbanAdvertisement(Long advertisementId) {
         advertisementUpdater.unban(advertisementId);
 
-        log.info("advertisement unbanned. advertisementId={}", advertisementId);
+        log.info("광고 중지 해제. advertisementId={}", advertisementId);
     }
 
     // 일시 중지된 광고 재개
@@ -117,7 +117,7 @@ public class AdvertisementService {
     public void resumeAdvertisement(Long advertisementId) {
         advertisementUpdater.resume(advertisementId);
 
-        log.info("advertisement resumed. advertisementId={}", advertisementId);
+        log.info("광고 재개. advertisementId={}", advertisementId);
     }
 
     @Transactional

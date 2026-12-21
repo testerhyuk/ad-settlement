@@ -87,7 +87,7 @@ public class PublisherPlacementQueryService {
                 .toList();
 
         if (!excludedPlacementIds.isEmpty()) {
-            log.warn("unusable ad placements excluded. publisherId={}, placementIds={}",
+            log.warn("사용할 수 없는 광고 지면 제외. publisherId={}, placementIds={}",
                     publisherId, excludedPlacementIds);
         }
     }

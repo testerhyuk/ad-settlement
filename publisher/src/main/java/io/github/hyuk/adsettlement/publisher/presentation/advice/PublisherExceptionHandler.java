@@ -97,7 +97,7 @@ public class PublisherExceptionHandler {
     public ResponseEntity<Map<String, String>> handleOriginMismatch(
             OriginMismatchException exception
     ) {
-        log.warn("publisher origin mismatch. {}", exception.getMessage());
+        log.warn("퍼블리셔 요청 출처 불일치. {}", exception.getMessage());
 
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)

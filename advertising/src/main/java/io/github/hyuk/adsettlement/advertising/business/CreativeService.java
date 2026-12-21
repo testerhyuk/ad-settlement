@@ -24,7 +24,7 @@ public class CreativeService {
 
         CreativeInfo creativeInfo = creativeAppender.append(advertisementId, size, imageUrl);
 
-        log.info("creative registered. creativeId={}, advertisementId={}, size={}",
+        log.info("소재 등록. creativeId={}, advertisementId={}, size={}",
                 creativeInfo.creativeId(), creativeInfo.advertisementId(), creativeInfo.size());
 
         return CreativeResponseModel.from(creativeInfo);

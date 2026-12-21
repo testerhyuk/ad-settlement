@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 @DisplayName("광고 예산 서비스 테스트")
 class AdvertisementBudgetServiceTest {
 
-    private static final String RESTORE_LOG = "advertisement budget restored. advertisementId=10, restoreAmount=250";
+    private static final String RESTORE_LOG = "광고 예산 복구. advertisementId=10, restoreAmount=250";
 
     @Mock
     private AdvertisementBudgetUpdater advertisementBudgetUpdater;

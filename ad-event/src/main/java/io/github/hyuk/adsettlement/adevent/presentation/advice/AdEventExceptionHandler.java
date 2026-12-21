@@ -88,7 +88,7 @@ public class AdEventExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAdvertiserMismatch(
             AdvertiserMismatchException exception
     ) {
-        log.warn("conversion advertiser mismatch. {}", exception.getMessage());
+        log.warn("전환 광고주 불일치. {}", exception.getMessage());
 
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)

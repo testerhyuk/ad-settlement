@@ -34,7 +34,7 @@ public class AdPlacementExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAdPlacementPublisherMismatch(
             AdPlacementPublisherMismatchException exception
     ) {
-        log.warn("ad_placement owner mismatch. {}", exception.getMessage());
+        log.warn("광고 지면 소유 퍼블리셔 불일치. {}", exception.getMessage());
 
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)

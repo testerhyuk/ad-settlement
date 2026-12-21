@@ -51,7 +51,7 @@ public class PublisherService {
                 normalizedBlockedDomains
         );
 
-        log.info("publisher registered. publisherId={}, siteUrl={}, status={}",
+        log.info("퍼블리셔 등록. publisherId={}, siteUrl={}, status={}",
                 publisherInfo.publisherId(), publisherInfo.siteUrl(), publisherInfo.status());
 
         return PublisherResponseModel.from(publisherInfo);
@@ -79,7 +79,7 @@ public class PublisherService {
     public PublisherResponseModel updateStatus(Long publisherId, String status) {
         PublisherInfo publisherInfo = publisherUpdater.updateStatus(publisherId, status);
 
-        log.info("publisher status changed. publisherId={}, status={}",
+        log.info("퍼블리셔 상태 변경. publisherId={}, status={}",
                 publisherInfo.publisherId(), publisherInfo.status());
 
         return PublisherResponseModel.from(publisherInfo);
@@ -91,7 +91,7 @@ public class PublisherService {
 
         PublisherInfo publisherInfo = publisherUpdater.updateTopics(publisherId, topics);
 
-        log.info("publisher topics changed. publisherId={}, topics={}",
+        log.info("퍼블리셔 주제 변경. publisherId={}, topics={}",
                 publisherInfo.publisherId(), publisherInfo.topics());
 
         return PublisherResponseModel.from(publisherInfo);
@@ -101,7 +101,7 @@ public class PublisherService {
     public PublisherResponseModel updateBlockedCategories(Long publisherId, SortedSet<String> blockedCategories) {
         PublisherInfo publisherInfo = publisherUpdater.updateBlockedCategories(publisherId, blockedCategories);
 
-        log.info("publisher blocked categories changed. publisherId={}, blockedCategories={}",
+        log.info("퍼블리셔 차단 카테고리 변경. publisherId={}, blockedCategories={}",
                 publisherInfo.publisherId(), publisherInfo.blockedCategories());
 
         return PublisherResponseModel.from(publisherInfo);
@@ -115,7 +115,7 @@ public class PublisherService {
 
         PublisherInfo publisherInfo = publisherUpdater.updateBlockedDomains(publisherId, normalizedBlockedDomains);
 
-        log.info("publisher blocked domains changed. publisherId={}, blockedDomainCount={}",
+        log.info("퍼블리셔 차단 도메인 변경. publisherId={}, blockedDomainCount={}",
                 publisherInfo.publisherId(), publisherInfo.blockedDomains().size());
 
         return PublisherResponseModel.from(publisherInfo);

@@ -31,7 +31,7 @@ public class AdvertiserService {
 
         AdvertiserInfo advertiserInfo = advertiserAppender.append(advertiserName, businessRegistrationNumber);
 
-        log.info("advertiser registered. advertiserId={}", advertiserInfo.advertiserId());
+        log.info("광고주 등록. advertiserId={}", advertiserInfo.advertiserId());
 
         return AdvertiserResponseModel.from(advertiserInfo);
     }
@@ -60,13 +60,13 @@ public class AdvertiserService {
     public void blockAdvertiser(Long advertiserId) {
         advertiserUpdater.block(advertiserId);
 
-        log.info("advertiser blocked. advertiserId={}", advertiserId);
+        log.info("광고주 차단. advertiserId={}", advertiserId);
     }
 
     @Transactional
     public void unblockAdvertiser(Long advertiserId) {
         advertiserUpdater.unblock(advertiserId);
 
-        log.info("advertiser unblocked. advertiserId={}", advertiserId);
+        log.info("광고주 차단 해제. advertiserId={}", advertiserId);
     }
 }
