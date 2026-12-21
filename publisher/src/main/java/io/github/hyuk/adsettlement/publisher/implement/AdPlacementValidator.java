@@ -24,6 +24,11 @@ public class AdPlacementValidator {
         }
     }
 
+    // 여러 지면을 한 번에 검증할 때 쓴다. 문제가 있으면 예외 대신 false를 돌려준다
+    public boolean isUsable(AdPlacementInfo adPlacement, Long publisherId) {
+        return adPlacement.publisherId().equals(publisherId) && adPlacement.active();
+    }
+
     public void validateSize(String size) {
         try {
             AdPlacementImageSize.valueOf(size);

@@ -20,6 +20,7 @@ public class PublisherController {
         PublisherResponseModel publisherResponseModel = publisherService.register(
                 request.publisherName(),
                 request.siteUrl(),
+                request.topics(),
                 request.blockedCategories(),
                 request.blockedDomains()
         );
@@ -55,6 +56,18 @@ public class PublisherController {
             @RequestBody @Valid PublisherStatusRequest request
     ) {
         PublisherResponseModel publisherResponseModel = publisherService.updateStatus(publisherId, request.status());
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
+
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PutMapping("/api/v1/admin/publishers/{publisherId}/topics")
+    public ResponseEntity<PublisherResponse> updateTopics(
+            @PathVariable("publisherId") Long publisherId,
+            @RequestBody @Valid PublisherTopicRequest request
+    ) {
+        PublisherResponseModel publisherResponseModel = publisherService.updateTopics(publisherId, request.topics());
 
         PublisherResponse response = PublisherResponse.from(publisherResponseModel);
 

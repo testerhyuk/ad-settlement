@@ -28,9 +28,12 @@ public class PublisherService {
     public PublisherResponseModel register(
             String publisherName,
             String siteUrl,
+            SortedSet<String> topics,
             SortedSet<String> blockedCategories,
             SortedSet<String> blockedDomains
     ) {
+        publisherValidator.validateTopics(topics);
+
         publisherValidator.validateBlockedCategories(blockedCategories);
 
         SortedSet<String> normalizedBlockedDomains = domainNormalizer.normalizeBlockedDomains(blockedDomains);
@@ -43,6 +46,7 @@ public class PublisherService {
         PublisherInfo publisherInfo = publisherAppender.append(
                 publisherName,
                 siteUrl,
+                topics,
                 blockedCategories,
                 normalizedBlockedDomains
         );
@@ -77,6 +81,18 @@ public class PublisherService {
 
         log.info("publisher status changed. publisherId={}, status={}",
                 publisherInfo.publisherId(), publisherInfo.status());
+
+        return PublisherResponseModel.from(publisherInfo);
+    }
+
+    @Transactional
+    public PublisherResponseModel updateTopics(Long publisherId, SortedSet<String> topics) {
+        publisherValidator.validateTopics(topics);
+
+        PublisherInfo publisherInfo = publisherUpdater.updateTopics(publisherId, topics);
+
+        log.info("publisher topics changed. publisherId={}, topics={}",
+                publisherInfo.publisherId(), publisherInfo.topics());
 
         return PublisherResponseModel.from(publisherInfo);
     }

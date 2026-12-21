@@ -9,6 +9,7 @@ public record PublisherInfo(
         String siteUrl,
         String status,
         boolean verified,
+        SortedSet<String> topics,
         SortedSet<String> blockedCategories,
         SortedSet<String> blockedDomains,
         Instant createdAt,

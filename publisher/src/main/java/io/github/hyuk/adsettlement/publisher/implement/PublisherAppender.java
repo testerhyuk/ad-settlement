@@ -5,6 +5,7 @@ import io.github.hyuk.adsettlement.publisher.exception.DuplicateSiteUrlException
 import io.github.hyuk.adsettlement.publisher.persistence.Publisher;
 import io.github.hyuk.adsettlement.publisher.persistence.PublisherRepository;
 import io.github.hyuk.adsettlement.publisher.persistence.enums.BlockedCategory;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.PublisherTopic;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,9 +25,14 @@ public class PublisherAppender {
     public PublisherInfo append(
             String publisherName,
             String siteUrl,
+            SortedSet<String> topics,
             SortedSet<String> blockedCategories,
             SortedSet<String> blockedDomains
     ) {
+        SortedSet<PublisherTopic> publisherTopics = topics.stream()
+                .map(PublisherTopic::valueOf)
+                .collect(Collectors.toCollection(TreeSet::new));
+
         SortedSet<BlockedCategory> categories = blockedCategories.stream()
                 .map(BlockedCategory::valueOf)
                 .collect(Collectors.toCollection(TreeSet::new));
@@ -34,6 +40,7 @@ public class PublisherAppender {
         Publisher publisher = Publisher.create(
                 publisherName,
                 siteUrl,
+                publisherTopics,
                 categories,
                 blockedDomains
         );

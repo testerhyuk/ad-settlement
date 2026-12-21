@@ -2,6 +2,7 @@ package io.github.hyuk.adsettlement.publisher.persistence;
 
 import io.github.hyuk.adsettlement.publisher.persistence.enums.BlockedCategory;
 import io.github.hyuk.adsettlement.publisher.persistence.enums.PublisherStatus;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.PublisherTopic;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -29,6 +30,10 @@ public class Publisher {
     @Column(name = "status", nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private PublisherStatus status;
+    @Column(name = "topics", nullable = false)
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Enumerated(EnumType.STRING)
+    private SortedSet<PublisherTopic> topics = new TreeSet<>();
     @Column(name = "blocked_categories", nullable = false)
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Enumerated(EnumType.STRING)
@@ -44,6 +49,7 @@ public class Publisher {
     public static Publisher create(
             String publisherName,
             String siteUrl,
+            SortedSet<PublisherTopic> topics,
             SortedSet<BlockedCategory> blockedCategories,
             SortedSet<String> blockedDomains
     ) {
@@ -52,6 +58,7 @@ public class Publisher {
         publisher.publisherName = publisherName;
         publisher.siteUrl = siteUrl;
         publisher.status = PublisherStatus.PENDING;
+        publisher.topics = topics;
         publisher.blockedCategories = blockedCategories;
         publisher.blockedDomains = blockedDomains;
         publisher.createdAt = Instant.now();
@@ -70,6 +77,10 @@ public class Publisher {
 
     public void updateStatus(PublisherStatus status) {
         this.status = status;
+    }
+
+    public void updateTopics(SortedSet<PublisherTopic> topics) {
+        this.topics = topics;
     }
 
     public void updateBlockedCategories(SortedSet<BlockedCategory> blockedCategories) {

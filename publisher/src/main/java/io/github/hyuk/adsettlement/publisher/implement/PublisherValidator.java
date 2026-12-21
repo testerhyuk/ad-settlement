@@ -3,6 +3,7 @@ package io.github.hyuk.adsettlement.publisher.implement;
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
 import io.github.hyuk.adsettlement.publisher.exception.*;
 import io.github.hyuk.adsettlement.publisher.persistence.enums.BlockedCategory;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.PublisherTopic;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -11,11 +12,27 @@ import java.util.SortedSet;
 @Component
 @RequiredArgsConstructor
 public class PublisherValidator {
+    private static final int MAX_TOPICS = 2;
+
     private final DomainNormalizer domainNormalizer;
 
     public void validateVerified(PublisherInfo publisherInfo) {
         if (!publisherInfo.verified()) {
             throw new PublisherNotVerifiedException("광고를 받을 수 없는 퍼블리셔입니다.");
+        }
+    }
+
+    public void validateTopics(SortedSet<String> topics) {
+        if (topics.isEmpty() || topics.size() > MAX_TOPICS) {
+            throw new InvalidPublisherTopicException("주제는 1개 이상 2개 이하로 골라야 합니다.");
+        }
+
+        try {
+            for (String topic : topics) {
+                PublisherTopic.valueOf(topic);
+            }
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidPublisherTopicException("잘못된 주제입니다.");
         }
     }
 

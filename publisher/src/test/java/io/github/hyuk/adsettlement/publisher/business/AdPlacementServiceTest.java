@@ -27,6 +27,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -77,6 +78,7 @@ class AdPlacementServiceTest {
                 "https://test.com",
                 "VERIFIED",
                 true,
+                new TreeSet<>(List.of("GENERAL")),
                 new TreeSet<>(),
                 new TreeSet<>(),
                 Instant.parse("2026-11-01T00:00:00Z"),

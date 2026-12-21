@@ -48,6 +48,15 @@ public class PublisherExceptionHandler {
                 .body(Map.of("message", exception.getMessage()));
     }
 
+    @ExceptionHandler(InvalidPublisherTopicException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidPublisherTopic(
+            InvalidPublisherTopicException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
     @ExceptionHandler(InvalidBlockedDomainException.class)
     public ResponseEntity<Map<String, String>> handleInvalidBlockedDomain(
             InvalidBlockedDomainException exception
