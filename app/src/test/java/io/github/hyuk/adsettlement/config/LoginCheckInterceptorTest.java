@@ -4,6 +4,7 @@ import io.github.hyuk.adsettlement.account.business.AccountService;
 import io.github.hyuk.adsettlement.account.business.model.LoginAccount;
 import io.github.hyuk.adsettlement.adevent.business.AdClickService;
 import io.github.hyuk.adsettlement.adevent.business.AdConversionService;
+import io.github.hyuk.adsettlement.adevent.business.AdHideService;
 import io.github.hyuk.adsettlement.adevent.business.AdImpressionService;
 import io.github.hyuk.adsettlement.advertising.business.AdvertisementService;
 import io.github.hyuk.adsettlement.advertising.business.AdvertiserService;
@@ -74,6 +75,9 @@ class LoginCheckInterceptorTest {
     @MockitoBean
     private AdConversionService adConversionService;
 
+    @MockitoBean
+    private AdHideService adHideService;
+
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({
             "GET, /api/v1/advertisers/7",
@@ -109,6 +113,7 @@ class LoginCheckInterceptorTest {
             "/api/v1/ad-events/impressions",
             "/api/v1/ad-events/clicks",
             "/api/v1/ad-events/conversions",
+            "/api/v1/ad-events/hides",
             "/api/v1/auth/login",
             "/api/v1/auth/signup/advertisers",
             "/api/v1/auth/signup/publishers"

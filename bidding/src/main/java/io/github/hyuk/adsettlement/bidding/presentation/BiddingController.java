@@ -26,6 +26,7 @@ public class BiddingController {
         return biddingService.requestAdvertisements(
                         request.publisherId(),
                         request.placementId(),
+                        request.visitorId(),
                         origin
                 )
                 .map(BiddingResponse::from)

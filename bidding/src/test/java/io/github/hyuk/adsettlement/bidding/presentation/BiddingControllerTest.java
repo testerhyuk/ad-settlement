@@ -47,7 +47,7 @@ class BiddingControllerTest {
                         candidate
                 );
 
-        when(biddingService.requestAdvertisements(1L, 10L, ORIGIN))
+        when(biddingService.requestAdvertisements(1L, 10L, null, ORIGIN))
                 .thenReturn(Optional.of(selectionResult));
 
         // when & then
@@ -75,14 +75,14 @@ class BiddingControllerTest {
                 .andExpect(jsonPath("$.landingUrl")
                         .value("https://shop.example.com/product/1"));
 
-        verify(biddingService).requestAdvertisements(1L, 10L, ORIGIN);
+        verify(biddingService).requestAdvertisements(1L, 10L, null, ORIGIN);
     }
 
     @Test
     @DisplayName("광고 후보가 없으면 204 No Content를 반환한다")
     void requestAdvertisementNoContent() throws Exception {
         // given
-        when(biddingService.requestAdvertisements(1L, 10L, ORIGIN))
+        when(biddingService.requestAdvertisements(1L, 10L, null, ORIGIN))
                 .thenReturn(Optional.empty());
 
         // when & then
@@ -98,14 +98,14 @@ class BiddingControllerTest {
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
-        verify(biddingService).requestAdvertisements(1L, 10L, ORIGIN);
+        verify(biddingService).requestAdvertisements(1L, 10L, null, ORIGIN);
     }
 
     @Test
     @DisplayName("Origin 헤더가 없으면 null로 서비스에 넘긴다")
     void requestAdvertisementWithoutOrigin() throws Exception {
         // given
-        when(biddingService.requestAdvertisements(1L, 10L, null))
+        when(biddingService.requestAdvertisements(1L, 10L, null, null))
                 .thenReturn(Optional.empty());
 
         // when & then
@@ -119,7 +119,32 @@ class BiddingControllerTest {
                                 """))
                 .andExpect(status().isNoContent());
 
-        verify(biddingService).requestAdvertisements(1L, 10L, null);
+        verify(biddingService).requestAdvertisements(1L, 10L, null, null);
+    }
+
+    @Test
+    @DisplayName("visitorId가 있으면 서비스에 넘긴다")
+    void requestAdvertisementWithVisitorId() throws Exception {
+        // given
+        UUID visitorId = UUID.randomUUID();
+
+        when(biddingService.requestAdvertisements(1L, 10L, visitorId, ORIGIN))
+                .thenReturn(Optional.empty());
+
+        // when & then
+        mockMvc.perform(post("/api/v1/bidding/requests")
+                        .header("Origin", ORIGIN)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "publisherId": 1,
+                                    "placementId": 10,
+                                    "visitorId": "%s"
+                                }
+                                """.formatted(visitorId)))
+                .andExpect(status().isNoContent());
+
+        verify(biddingService).requestAdvertisements(1L, 10L, visitorId, ORIGIN);
     }
 
     @Test

@@ -17,7 +17,8 @@ final class AdSelectionMapper {
                 adSelection.getConversionPrice(),
                 adSelection.getSelectedAt(),
                 adSelection.getExpiresAt(),
-                adSelection.getLandingUrl()
+                adSelection.getLandingUrl(),
+                adSelection.getVisitorId()
         );
     }
 }

@@ -55,3 +55,7 @@ billing:
     retry-after: PT1M
     max-attempts: 5
     fetch-size: 100
+
+ad-event:
+  hide:
+    duration: P90D

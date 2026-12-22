@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +26,7 @@ public class BiddingService {
     public Optional<AdvertisementSelectionResult> requestAdvertisements(
             Long publisherId,
             Long placementId,
+            UUID visitorId,
             String origin
     ) {
         // 1. 퍼블리셔 및 광고 지면 검증
@@ -46,7 +48,8 @@ public class BiddingService {
             var adSelectionId = adSelectionAppender.append(
                     result,
                     publisherId,
-                    placementId
+                    placementId,
+                    visitorId
             );
 
             return new AdvertisementSelectionResult(

@@ -42,11 +42,13 @@ public class AdSelection {
     private Instant expiresAt;
     @Column(name = "landing_url", nullable = false, columnDefinition = "TEXT")
     private String landingUrl;
+    @Column(name = "visitor_id")
+    private UUID visitorId;
 
     public static AdSelection create(
             Long advertisementId, Long publisherId, Long placementId, String advertisementType,
             BigDecimal impressionPrice, BigDecimal conversionPrice, BigDecimal expectedConversionsPerThousandImpressions,
-            BigDecimal expectedEcpm, Instant selectedAt, Instant expiresAt, String landingUrl
+            BigDecimal expectedEcpm, Instant selectedAt, Instant expiresAt, String landingUrl, UUID visitorId
     ) {
        AdSelection adSelection = new AdSelection();
 
@@ -62,6 +64,7 @@ public class AdSelection {
        adSelection.selectedAt = selectedAt;
        adSelection.expiresAt = expiresAt;
        adSelection.landingUrl = landingUrl;
+       adSelection.visitorId = visitorId;
 
        return adSelection;
     }

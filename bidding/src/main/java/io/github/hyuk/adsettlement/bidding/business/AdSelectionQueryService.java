@@ -49,4 +49,10 @@ public class AdSelectionQueryService {
         return adSelectionReader.findById(adSelectionId)
                 .map(AdSelectionInfo::expiresAt);
     }
+
+    public Optional<UUID> findVisitorId(UUID adSelectionId) {
+        return adSelectionReader.findById(adSelectionId)
+                .map(AdSelectionInfo::visitorId);
+
+    }
 }

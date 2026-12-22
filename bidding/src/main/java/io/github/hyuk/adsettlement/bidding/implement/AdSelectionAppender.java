@@ -15,7 +15,12 @@ import java.util.UUID;
 public class AdSelectionAppender {
     private final AdSelectionRepository adSelectionRepository;
 
-    public UUID append(AdvertisementRankingResult rankingResult, Long publisherId, Long placementId) {
+    public UUID append(
+            AdvertisementRankingResult rankingResult,
+            Long publisherId,
+            Long placementId,
+            UUID visitorId
+    ) {
         AdvertisementCandidate candidate = rankingResult.candidate();
 
         AdSelection adSelection = AdSelection.create(
@@ -29,7 +34,8 @@ public class AdSelectionAppender {
                 rankingResult.expectedEcpm(),
                 Instant.now(),
                 candidate.expiredAt(),
-                candidate.landingUrl()
+                candidate.landingUrl(),
+                visitorId
         );
 
         AdSelection saved = adSelectionRepository.save(adSelection);

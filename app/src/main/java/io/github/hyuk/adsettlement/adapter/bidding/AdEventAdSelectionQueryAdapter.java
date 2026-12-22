@@ -28,4 +28,9 @@ public class AdEventAdSelectionQueryAdapter implements AdSelectionQueryPort {
     public Optional<Instant> findExpiresAt(UUID adSelectionId) {
         return adSelectionQueryService.findExpiresAt(adSelectionId);
     }
+
+    @Override
+    public Optional<UUID> findVisitorId(UUID adSelectionId) {
+        return adSelectionQueryService.findVisitorId(adSelectionId);
+    }
 }

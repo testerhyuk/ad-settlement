@@ -23,7 +23,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/v1/ad-events/impressions",
                         "/api/v1/ad-events/clicks",
                         // 광고주의 서버가 부른다
-                        "/api/v1/ad-events/conversions"
+                        "/api/v1/ad-events/conversions",
+                        "/api/v1/ad-events/hides"
                 );
     }
 }

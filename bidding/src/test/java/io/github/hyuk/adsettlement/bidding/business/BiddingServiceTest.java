@@ -27,6 +27,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class BiddingServiceTest {
     private static final String ORIGIN = "https://test.com";
+    private static final UUID VISITOR_ID = UUID.randomUUID();
 
     @Mock
     private PublisherPlacementQueryPort publisherPlacementQueryPort;
@@ -68,12 +69,12 @@ class BiddingServiceTest {
         when(advertisementRanker.rankSystem(candidates))
                 .thenReturn(Optional.of(rankingResult));
 
-        when(adSelectionAppender.append(rankingResult, 1L, 10L))
+        when(adSelectionAppender.append(rankingResult, 1L, 10L, VISITOR_ID))
                 .thenReturn(adSelectionId);
 
         // when
         Optional<AdvertisementSelectionResult> result =
-                biddingService.requestAdvertisements(1L, 10L, ORIGIN);
+                biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN);
 
         // then
         assertTrue(result.isPresent());
@@ -97,7 +98,7 @@ class BiddingServiceTest {
                 .rankSystem(candidates);
 
         inOrder.verify(adSelectionAppender)
-                .append(rankingResult, 1L, 10L);
+                .append(rankingResult, 1L, 10L, VISITOR_ID);
     }
 
     @Test
@@ -111,7 +112,7 @@ class BiddingServiceTest {
         // when & then
         assertThrows(
                 IllegalStateException.class,
-                () -> biddingService.requestAdvertisements(1L, 10L, ORIGIN)
+                () -> biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN)
         );
 
         verifyNoInteractions(advertisementCandidatesQueryPort);
@@ -133,7 +134,7 @@ class BiddingServiceTest {
 
         // when
         Optional<AdvertisementSelectionResult> result =
-                biddingService.requestAdvertisements(1L, 10L, ORIGIN);
+                biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN);
 
         // then
         assertTrue(result.isEmpty());
@@ -148,6 +149,42 @@ class BiddingServiceTest {
                 .rankSystem(candidates);
 
         verifyNoInteractions(adSelectionAppender);
+    }
+
+    @Test
+    @DisplayName("visitorId가 없어도 광고를 선정하고, 선정 기록에는 null로 저장한다")
+    void requestAdvertisementsWithoutVisitorId() {
+        // given
+        List<AdvertisementCandidate> candidates =
+                List.of(createCandidate(1L));
+
+        AdvertisementRankingResult rankingResult =
+                new AdvertisementRankingResult(
+                        createCandidate(1L),
+                        BigDecimal.valueOf(0.5),
+                        BigDecimal.valueOf(105000)
+                );
+
+        UUID adSelectionId = UUID.randomUUID();
+
+        when(advertisementCandidatesQueryPort.findCandidates())
+                .thenReturn(candidates);
+
+        when(advertisementRanker.rankSystem(candidates))
+                .thenReturn(Optional.of(rankingResult));
+
+        when(adSelectionAppender.append(rankingResult, 1L, 10L, null))
+                .thenReturn(adSelectionId);
+
+        // when
+        Optional<AdvertisementSelectionResult> result =
+                biddingService.requestAdvertisements(1L, 10L, null, ORIGIN);
+
+        // then
+        assertTrue(result.isPresent());
+        assertEquals(adSelectionId, result.get().adSelectionId());
+
+        verify(adSelectionAppender).append(rankingResult, 1L, 10L, null);
     }
 
     private AdvertisementCandidate createCandidate(Long advertisementId) {

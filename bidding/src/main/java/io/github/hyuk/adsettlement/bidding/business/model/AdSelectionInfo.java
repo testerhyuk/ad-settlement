@@ -18,6 +18,7 @@ public record AdSelectionInfo(
         BigDecimal conversionPrice,
         Instant selectedAt,
         Instant expiresAt,
-        String landingUrl
+        String landingUrl,
+        UUID visitorId
 ) {
 }
