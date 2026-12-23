@@ -4,41 +4,57 @@ import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
 import io.github.hyuk.adsettlement.bidding.business.properties.BiddingRankingProperties;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class AdvertisementRanker {
     private final BiddingRankingProperties biddingRankingProperties;
 
     public Optional<AdvertisementRankingResult> rankSystem(
-            List<AdvertisementCandidate> candidates
+            List<AdvertisementCandidate> candidates,
+            SortedSet<String> publisherTopics
     ) {
-        return candidates.stream()
-                .map(candidate -> {
-                    BigDecimal expectedConversions =
-                            getExpectedConversions(candidate);
+        List<AdvertisementRankingResult> results = new ArrayList<>();
 
-                    BigDecimal expectedEcpm = calculateEcpm(
-                            candidate.impressionPrice(),
-                            candidate.conversionPrice(),
-                            expectedConversions
-                    );
+        for (AdvertisementCandidate candidate : candidates) {
+            // 1. 광고 타입으로 예상 전환 수를 가져온다
+            BigDecimal expectedConversions = getExpectedConversions(candidate);
 
-                    return new AdvertisementRankingResult(
-                            candidate,
-                            expectedConversions,
-                            expectedEcpm
-                    );
-                })
-                .max(Comparator.comparing(
-                        AdvertisementRankingResult::expectedEcpm
-                ));
+            if (expectedConversions == null) {
+                log.error("지원하지 않는 광고 타입이라 순위에서 제외됩니다. advertisementId={}, advertisementType={}",
+                        candidate.advertisementId(),
+                        candidate.advertisementType()
+                );
+
+                continue;
+            }
+
+            if (isTopicMatched(candidate.topics(), publisherTopics)) {
+                // 2. 토픽 일치 시 1.3배 가중치 증가
+                expectedConversions = expectedConversions.multiply(
+                        biddingRankingProperties.topicMatchMultiplier()
+                );
+            }
+
+            // 3. 점수(eCPM)를 계산한다
+            BigDecimal eCPM = calculateEcpm(
+                    candidate.impressionPrice(),
+                    candidate.conversionPrice(),
+                    expectedConversions
+            );
+
+            results.add(new AdvertisementRankingResult(candidate, expectedConversions, eCPM));
+        }
+
+        // 4. 점수가 가장 높은 광고를 돌려준다
+        return results.stream()
+                .max(Comparator.comparing(AdvertisementRankingResult::expectedEcpm));
     }
 
     private BigDecimal calculateEcpm(
@@ -46,7 +62,7 @@ public class AdvertisementRanker {
             BigDecimal conversionPrice,
             BigDecimal expectedConversionsPerThousandImpressions
     ) {
-        return impressionPrice.multiply(BigDecimal.valueOf(1000))
+        return impressionPrice
                 .add(conversionPrice.multiply(
                         expectedConversionsPerThousandImpressions
                 ));
@@ -64,9 +80,20 @@ public class AdvertisementRanker {
                     biddingRankingProperties
                             .expectedConversionsPerThousandImpressions();
 
-            default -> throw new IllegalArgumentException(
-                    "지원하지 않는 광고 유형입니다."
-            );
+            default -> null;
         };
+    }
+
+    private boolean isTopicMatched(
+            SortedSet<String> advertisementTopics,
+            SortedSet<String> publisherTopics
+    ) {
+        for (String topic : advertisementTopics) {
+            if (!topic.equals("GENERAL") && publisherTopics.contains(topic)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

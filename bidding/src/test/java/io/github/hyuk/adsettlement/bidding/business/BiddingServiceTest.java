@@ -1,33 +1,42 @@
 package io.github.hyuk.adsettlement.bidding.business;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
-import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
-import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
-import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
-import io.github.hyuk.adsettlement.bidding.implement.AdvertisementRanker;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
+import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementQueryResponse;
+import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
+import io.github.hyuk.adsettlement.bidding.business.port.HiddenAdvertiserQueryPort;
+import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
 import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
+import io.github.hyuk.adsettlement.bidding.implement.AdSelectionReader;
+import io.github.hyuk.adsettlement.bidding.implement.AdvertisementRanker;
+import io.github.hyuk.adsettlement.bidding.implement.BlockedDomainFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class BiddingServiceTest {
     private static final String ORIGIN = "https://test.com";
     private static final UUID VISITOR_ID = UUID.randomUUID();
+    private static final SortedSet<String> PUBLISHER_TOPICS = new TreeSet<>(List.of("SPORTS"));
 
     @Mock
     private PublisherPlacementQueryPort publisherPlacementQueryPort;
@@ -41,73 +50,77 @@ class BiddingServiceTest {
     @Mock
     private AdSelectionAppender adSelectionAppender;
 
+    @Mock
+    private AdSelectionReader adSelectionReader;
+
+    @Mock
+    private HiddenAdvertiserQueryPort hiddenAdvertiserQueryPort;
+
+    // 외부 의존이 없어 실제 객체를 쓴다
+    @Spy
+    private BlockedDomainFilter blockedDomainFilter = new BlockedDomainFilter();
+
     @InjectMocks
     private BiddingService biddingService;
 
+    // 광고 ID와 광고주 ID를 서로 엇갈리게 두어, 둘을 바꿔 비교하면 실패하게 한다
+    private final AdvertisementCandidate blockedDomain = createCandidate(10L, 40L, "https://shop.competitor.com");
+    private final AdvertisementCandidate frequent = createCandidate(20L, 30L, "https://a.com");
+    private final AdvertisementCandidate hidden = createCandidate(30L, 50L, "https://b.com");
+    private final AdvertisementCandidate normal = createCandidate(50L, 20L, "https://c.com");
+
     @Test
-    @DisplayName("광고 요청 시 지면 검증, 후보 조회, 랭킹 및 최종 후보 저장을 수행한다")
+    @DisplayName("차단 도메인, 빈도 제한, 숨긴 광고주를 뺀 후보만 순위로 넘기고 1등을 저장한다")
     void requestAdvertisementsSuccess() {
         // given
-        List<AdvertisementCandidate> candidates =
-                List.of(createCandidate(1L));
+        givenCandidates(blockedDomain, frequent, hidden, normal);
+        when(adSelectionReader.findExcludedAdvertisementIds(eq(VISITOR_ID), any(Instant.class)))
+                .thenReturn(List.of(20L));
+        when(hiddenAdvertiserQueryPort.getHiddenAdvertiserIds(VISITOR_ID)).thenReturn(List.of(50L));
 
-        AdvertisementCandidate selectedCandidate =
-                createCandidate(1L);
-
-        AdvertisementRankingResult rankingResult =
-                new AdvertisementRankingResult(
-                        selectedCandidate,
-                        BigDecimal.valueOf(0.5),
-                        BigDecimal.valueOf(105000)
-                );
-
+        AdvertisementRankingResult rankingResult = createRankingResult(normal);
         UUID adSelectionId = UUID.randomUUID();
 
-        when(advertisementCandidatesQueryPort.findCandidates())
-                .thenReturn(candidates);
-
-        when(advertisementRanker.rankSystem(candidates))
+        when(advertisementRanker.rankSystem(List.of(normal), PUBLISHER_TOPICS))
                 .thenReturn(Optional.of(rankingResult));
-
-        when(adSelectionAppender.append(rankingResult, 1L, 10L, VISITOR_ID))
-                .thenReturn(adSelectionId);
+        when(adSelectionAppender.append(rankingResult, 1L, 10L, VISITOR_ID)).thenReturn(adSelectionId);
 
         // when
         Optional<AdvertisementSelectionResult> result =
                 biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN);
 
         // then
-        assertTrue(result.isPresent());
-        assertEquals(adSelectionId, result.get().adSelectionId());
-        assertEquals(selectedCandidate, result.get().candidate());
+        assertEquals(Optional.of(new AdvertisementSelectionResult(adSelectionId, normal)), result);
+    }
 
-        InOrder inOrder = inOrder(
-                publisherPlacementQueryPort,
-                advertisementCandidatesQueryPort,
-                advertisementRanker,
-                adSelectionAppender
-        );
+    @Test
+    @DisplayName("visitorId가 없으면 빈도 제한과 그만 보기만 건너뛰고, 차단 도메인은 그대로 뺀다")
+    void requestAdvertisementsWithoutVisitorId() {
+        // given
+        givenCandidates(blockedDomain, frequent, hidden, normal);
 
-        inOrder.verify(publisherPlacementQueryPort)
-                .validateActivePlacement(1L, 10L, ORIGIN);
+        AdvertisementRankingResult rankingResult = createRankingResult(frequent);
+        UUID adSelectionId = UUID.randomUUID();
 
-        inOrder.verify(advertisementCandidatesQueryPort)
-                .findCandidates();
+        when(advertisementRanker.rankSystem(List.of(frequent, hidden, normal), PUBLISHER_TOPICS))
+                .thenReturn(Optional.of(rankingResult));
+        when(adSelectionAppender.append(rankingResult, 1L, 10L, null)).thenReturn(adSelectionId);
 
-        inOrder.verify(advertisementRanker)
-                .rankSystem(candidates);
+        // when
+        Optional<AdvertisementSelectionResult> result =
+                biddingService.requestAdvertisements(1L, 10L, null, ORIGIN);
 
-        inOrder.verify(adSelectionAppender)
-                .append(rankingResult, 1L, 10L, VISITOR_ID);
+        // then
+        assertEquals(adSelectionId, result.orElseThrow().adSelectionId());
+        verifyNoInteractions(adSelectionReader, hiddenAdvertiserQueryPort);
     }
 
     @Test
     @DisplayName("광고 지면 검증에 실패하면 후보 조회와 랭킹 및 저장을 수행하지 않는다")
     void requestAdvertisementsWithInvalidPlacement() {
         // given
-        doThrow(new IllegalStateException("광고 지면 검증 실패"))
-                .when(publisherPlacementQueryPort)
-                .validateActivePlacement(1L, 10L, ORIGIN);
+        when(publisherPlacementQueryPort.validateActivePlacement(1L, 10L, ORIGIN))
+                .thenThrow(new IllegalStateException("광고 지면 검증 실패"));
 
         // when & then
         assertThrows(
@@ -115,92 +128,60 @@ class BiddingServiceTest {
                 () -> biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN)
         );
 
-        verifyNoInteractions(advertisementCandidatesQueryPort);
-        verifyNoInteractions(advertisementRanker);
-        verifyNoInteractions(adSelectionAppender);
+        verifyNoInteractions(advertisementCandidatesQueryPort, advertisementRanker, adSelectionAppender);
     }
 
     @Test
     @DisplayName("광고 후보가 없으면 빈 결과를 반환하고 저장하지 않는다")
     void requestAdvertisementsWithEmptyCandidates() {
         // given
-        List<AdvertisementCandidate> candidates = List.of();
+        givenCandidates();
+        when(advertisementRanker.rankSystem(List.of(), PUBLISHER_TOPICS)).thenReturn(Optional.empty());
 
-        when(advertisementCandidatesQueryPort.findCandidates())
-                .thenReturn(candidates);
-
-        when(advertisementRanker.rankSystem(candidates))
-                .thenReturn(Optional.empty());
-
-        // when
-        Optional<AdvertisementSelectionResult> result =
-                biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN);
-
-        // then
-        assertTrue(result.isEmpty());
-
-        verify(publisherPlacementQueryPort)
-                .validateActivePlacement(1L, 10L, ORIGIN);
-
-        verify(advertisementCandidatesQueryPort)
-                .findCandidates();
-
-        verify(advertisementRanker)
-                .rankSystem(candidates);
+        // when & then
+        assertTrue(biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN).isEmpty());
 
         verifyNoInteractions(adSelectionAppender);
     }
 
-    @Test
-    @DisplayName("visitorId가 없어도 광고를 선정하고, 선정 기록에는 null로 저장한다")
-    void requestAdvertisementsWithoutVisitorId() {
-        // given
-        List<AdvertisementCandidate> candidates =
-                List.of(createCandidate(1L));
+    // 지면의 차단 카테고리, 형식, 크기가 후보 조회에 그대로 넘어가야 candidates가 나온다
+    private void givenCandidates(AdvertisementCandidate... candidates) {
+        when(publisherPlacementQueryPort.validateActivePlacement(1L, 10L, ORIGIN))
+                .thenReturn(new PublisherPlacementQueryResponse(
+                        10L,
+                        "BANNER",
+                        "LEADERBOARD",
+                        new TreeSet<>(List.of("GAMBLING")),
+                        new TreeSet<>(List.of("competitor.com")),
+                        PUBLISHER_TOPICS
+                ));
 
-        AdvertisementRankingResult rankingResult =
-                new AdvertisementRankingResult(
-                        createCandidate(1L),
-                        BigDecimal.valueOf(0.5),
-                        BigDecimal.valueOf(105000)
-                );
-
-        UUID adSelectionId = UUID.randomUUID();
-
-        when(advertisementCandidatesQueryPort.findCandidates())
-                .thenReturn(candidates);
-
-        when(advertisementRanker.rankSystem(candidates))
-                .thenReturn(Optional.of(rankingResult));
-
-        when(adSelectionAppender.append(rankingResult, 1L, 10L, null))
-                .thenReturn(adSelectionId);
-
-        // when
-        Optional<AdvertisementSelectionResult> result =
-                biddingService.requestAdvertisements(1L, 10L, null, ORIGIN);
-
-        // then
-        assertTrue(result.isPresent());
-        assertEquals(adSelectionId, result.get().adSelectionId());
-
-        verify(adSelectionAppender).append(rankingResult, 1L, 10L, null);
+        when(advertisementCandidatesQueryPort.findCandidates(
+                List.of("GAMBLING"), List.of("BANNER"), List.of("LEADERBOARD")
+        )).thenReturn(List.of(candidates));
     }
 
-    private AdvertisementCandidate createCandidate(Long advertisementId) {
+    private AdvertisementRankingResult createRankingResult(AdvertisementCandidate candidate) {
+        return new AdvertisementRankingResult(candidate, new BigDecimal("0.08"), BigDecimal.valueOf(1_800));
+    }
+
+    private static AdvertisementCandidate createCandidate(Long advertisementId, Long advertiserId, String landingUrl) {
         return new AdvertisementCandidate(
                 advertisementId,
-                1L,
+                advertiserId,
                 "테스트 광고",
                 BigDecimal.valueOf(100_000),
-                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(1_000),
                 BigDecimal.valueOf(10_000),
                 "ACTIVE",
-                "PURCHASE",
+                "SIGN_UP",
                 Instant.parse("2026-11-30T00:00:00Z"),
                 Instant.parse("2026-11-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z"),
-                "https://shop.example.com/product/1"
+                landingUrl,
+                new TreeSet<>(List.of("GENERAL")),
+                BigDecimal.valueOf(50_000),
+                List.of(new AdvertisementCandidate.CreativeInfo(1L, "LEADERBOARD", "https://cdn.example.com/1.png"))
         );
     }
 }

@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 @ConfigurationProperties(prefix = "bidding.ranking")
 public record BiddingRankingProperties(
         BigDecimal expectedConversionsPerThousandImpressions,
-        BigDecimal purchaseExpectedConversionsPerThousandImpressions
+        BigDecimal purchaseExpectedConversionsPerThousandImpressions,
+        BigDecimal topicMatchMultiplier
 ) {
 }

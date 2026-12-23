@@ -7,6 +7,7 @@ public record PublisherPlacementQueryResponse(
         String format,
         String size,
         SortedSet<String> blockedCategories,
-        SortedSet<String> blockedDomains
+        SortedSet<String> blockedDomains,
+        SortedSet<String> topics
 ) {
 }

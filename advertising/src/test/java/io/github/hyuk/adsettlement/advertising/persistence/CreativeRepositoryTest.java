@@ -113,6 +113,30 @@ class CreativeRepositoryTest extends PostgresTestContainerConfig {
         assertThat(creativeRepository.findAllByAdvertisementId(advertisementId)).isEmpty();
     }
 
+    @Test
+    @DisplayName("여러 광고의 소재 중 형식과 크기가 맞는 것만 한 번에 조회한다")
+    void findCandidatesByAdvertisementId() {
+        // given
+        Long firstId = saveAdvertisement("광고 1");
+        Long secondId = saveAdvertisement("광고 2");
+        Long otherId = saveAdvertisement("후보가 아닌 광고");
+
+        creativeRepository.save(Creative.create(firstId, CreativeSize.LEADERBOARD, "https://cdn.example.com/1.png"));
+        creativeRepository.save(Creative.create(firstId, CreativeSize.MOBILE_BANNER, "https://cdn.example.com/1-m.png"));
+        creativeRepository.save(Creative.create(secondId, CreativeSize.LEADERBOARD, "https://cdn.example.com/2.png"));
+        creativeRepository.save(Creative.create(otherId, CreativeSize.LEADERBOARD, "https://cdn.example.com/3.png"));
+
+        // when
+        List<Creative> creatives = creativeRepository.findCandidatesByAdvertisementId(
+                List.of(firstId, secondId), List.of("BANNER"), List.of("LEADERBOARD")
+        );
+
+        // then
+        assertThat(creatives)
+                .extracting(Creative::getImageUrl)
+                .containsExactlyInAnyOrder("https://cdn.example.com/1.png", "https://cdn.example.com/2.png");
+    }
+
     private Long saveAdvertisement(String name) {
         return advertisementRepository.save(
                 Advertisement.create(

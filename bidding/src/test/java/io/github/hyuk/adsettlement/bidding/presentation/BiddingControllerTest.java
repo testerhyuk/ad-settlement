@@ -12,7 +12,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
@@ -196,7 +198,10 @@ class BiddingControllerTest {
                 Instant.parse("2026-11-30T00:00:00Z"),
                 Instant.parse("2026-11-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z"),
-                "https://shop.example.com/product/1"
+                "https://shop.example.com/product/1",
+                new TreeSet<>(List.of("GENERAL")),
+                BigDecimal.valueOf(50000),
+                List.of(new AdvertisementCandidate.CreativeInfo(1L, "LEADERBOARD", "https://cdn.example.com/1.png"))
         );
     }
 }

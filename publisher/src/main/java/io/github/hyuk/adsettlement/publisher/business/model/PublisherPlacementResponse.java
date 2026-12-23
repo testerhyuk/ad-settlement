@@ -7,7 +7,8 @@ public record PublisherPlacementResponse(
         String format,
         String size,
         SortedSet<String> blockedCategories,
-        SortedSet<String> blockedDomains
+        SortedSet<String> blockedDomains,
+        SortedSet<String> topics
 ) {
     public static PublisherPlacementResponse from(
             PublisherInfo publisherInfo,
@@ -18,7 +19,8 @@ public record PublisherPlacementResponse(
                 adPlacementInfo.format(),
                 adPlacementInfo.size(),
                 publisherInfo.blockedCategories(),
-                publisherInfo.blockedDomains()
+                publisherInfo.blockedDomains(),
+                publisherInfo.topics()
         );
     }
 }

@@ -25,7 +25,8 @@ public class PublisherPlacementQueryAdapter implements PublisherPlacementQueryPo
                 response.format(),
                 response.size(),
                 response.blockedCategories(),
-                response.blockedDomains()
+                response.blockedDomains(),
+                response.topics()
         );
     }
 }

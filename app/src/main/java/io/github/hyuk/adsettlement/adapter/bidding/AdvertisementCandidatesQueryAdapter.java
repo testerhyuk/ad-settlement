@@ -14,8 +14,16 @@ public class AdvertisementCandidatesQueryAdapter implements AdvertisementCandida
     private final AdvertisementQueryService advertisementQueryService;
 
     @Override
-    public List<AdvertisementCandidate> findCandidates() {
-        return advertisementQueryService.findCandidates()
+    public List<AdvertisementCandidate> findCandidates(
+            List<String> blockedCategories,
+            List<String> formats,
+            List<String> sizes
+    ) {
+        return advertisementQueryService.findCandidates(
+                    blockedCategories,
+                    formats,
+                    sizes
+                )
                 .stream()
                 .map(ad -> new AdvertisementCandidate(
                         ad.advertisementId(),
@@ -29,7 +37,17 @@ public class AdvertisementCandidatesQueryAdapter implements AdvertisementCandida
                         ad.createdAt(),
                         ad.startedAt(),
                         ad.expiredAt(),
-                        ad.landingUrl()
+                        ad.landingUrl(),
+                        ad.topics(),
+                        ad.averageDailyBudget(),
+                        ad.creatives().stream()
+                                .map(cr -> {
+                                    return new AdvertisementCandidate.CreativeInfo(
+                                            cr.creativeId(),
+                                            cr.size(),
+                                            cr.imageUrl()
+                                    );
+                                }).toList()
                 ))
                 .toList();
     }

@@ -1,11 +1,14 @@
 package io.github.hyuk.adsettlement.bidding.implement;
 
 import io.github.hyuk.adsettlement.bidding.business.model.AdSelectionInfo;
+import io.github.hyuk.adsettlement.bidding.business.properties.BiddingFrequencyProperties;
 import io.github.hyuk.adsettlement.bidding.exception.AdSelectionIdNotFoundException;
 import io.github.hyuk.adsettlement.bidding.persistence.AdSelectionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,6 +16,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AdSelectionReader {
     private final AdSelectionRepository adSelectionRepository;
+    private final BiddingFrequencyProperties biddingFrequencyProperties;
 
     // 없으면 AdSelectionIdNotFoundException (404)
     public AdSelectionInfo getById(UUID adSelectionId) {
@@ -30,5 +34,18 @@ public class AdSelectionReader {
 
     public boolean existsById(UUID adSelectionId) {
         return adSelectionRepository.existsById(adSelectionId);
+    }
+
+    public List<Long> findExcludedAdvertisementIds(
+            UUID visitorId,
+            Instant now
+    ) {
+        Instant since = now.minus(biddingFrequencyProperties.window());
+
+        return adSelectionRepository.findFrequencyExceededAdvertisementIds(
+                visitorId,
+                since,
+                biddingFrequencyProperties.maxCount()
+        );
     }
 }

@@ -2,14 +2,15 @@ package io.github.hyuk.adsettlement.advertising.business;
 
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementCandidate;
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
-import io.github.hyuk.adsettlement.advertising.business.properties.PurchaseConversionLimitProperties;
+import io.github.hyuk.adsettlement.advertising.business.model.CreativeInfo;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
-import org.junit.jupiter.api.BeforeEach;
+import io.github.hyuk.adsettlement.advertising.implement.CreativeReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,38 +27,44 @@ import static org.mockito.Mockito.*;
 @DisplayName("광고 조회 서비스 테스트")
 class AdvertisementQueryServiceTest {
 
-    private static final int PURCHASE_MAX_BILLING_COUNT = 5;
+    private static final List<String> BLOCKED_CATEGORIES = List.of("GAMBLING");
+    private static final List<String> FORMATS = List.of("BANNER");
+    private static final List<String> SIZES = List.of("LEADERBOARD");
 
     @Mock
     private AdvertisementReader advertisementReader;
 
-    private AdvertisementQueryService advertisementQueryService;
+    @Mock
+    private CreativeReader creativeReader;
 
-    @BeforeEach
-    void setUp() {
-        // 설정값 record는 목으로 주입할 수 없어 직접 생성해서 넘긴다
-        advertisementQueryService = new AdvertisementQueryService(
-                advertisementReader,
-                new PurchaseConversionLimitProperties(PURCHASE_MAX_BILLING_COUNT)
-        );
-    }
+    @InjectMocks
+    private AdvertisementQueryService advertisementQueryService;
 
     @Test
     @DisplayName("광고 후보 조회 및 Business 모델 변환 성공")
     void findCandidatesSuccess() {
         // given
-        when(advertisementReader.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
-                .thenReturn(List.of(createAdvertisementInfo()));
+        when(advertisementReader.findCandidates(any(Instant.class), eq(BLOCKED_CATEGORIES), eq(FORMATS), eq(SIZES)))
+                .thenReturn(List.of(createAdvertisementInfo(10L), createAdvertisementInfo(20L)));
+
+        // 조회 순서가 섞여 있어도 각자 자기 광고에 묶여야 한다
+        CreativeInfo creativeA = createCreativeInfo(1L, 10L);
+        CreativeInfo creativeB = createCreativeInfo(2L, 20L);
+        CreativeInfo creativeC = createCreativeInfo(3L, 10L);
+
+        when(creativeReader.getSatisfiedCandidates(List.of(10L, 20L), FORMATS, SIZES))
+                .thenReturn(List.of(creativeA, creativeB, creativeC));
 
         Instant before = Instant.now();
 
         // when
-        List<AdvertisementCandidate> result = advertisementQueryService.findCandidates();
+        List<AdvertisementCandidate> result =
+                advertisementQueryService.findCandidates(BLOCKED_CATEGORIES, FORMATS, SIZES);
 
         Instant after = Instant.now();
 
         // then
-        assertEquals(1, result.size());
+        assertEquals(2, result.size());
 
         AdvertisementCandidate candidate = result.get(0);
 
@@ -73,10 +80,16 @@ class AdvertisementQueryServiceTest {
         assertEquals(Instant.parse("2026-12-01T00:00:00Z"), candidate.startedAt());
         assertEquals(Instant.parse("2026-12-31T23:59:59Z"), candidate.expiredAt());
         assertEquals("https://shop.example.com/products/10", candidate.landingUrl());
+        assertEquals(new TreeSet<>(List.of("GENERAL")), candidate.topics());
+        assertEquals(BigDecimal.valueOf(50_000), candidate.averageDailyBudget());
+        assertEquals(List.of(creativeA, creativeC), candidate.creatives());
+        assertEquals(List.of(creativeB), result.get(1).creatives());
 
         ArgumentCaptor<Instant> nowCaptor = ArgumentCaptor.forClass(Instant.class);
 
-        verify(advertisementReader).findCandidates(nowCaptor.capture(), eq(PURCHASE_MAX_BILLING_COUNT));
+        verify(advertisementReader).findCandidates(
+                nowCaptor.capture(), eq(BLOCKED_CATEGORIES), eq(FORMATS), eq(SIZES)
+        );
 
         assertFalse(nowCaptor.getValue().isBefore(before));
         assertFalse(nowCaptor.getValue().isAfter(after));
@@ -86,11 +99,12 @@ class AdvertisementQueryServiceTest {
     @DisplayName("광고 후보가 없으면 빈 목록을 반환")
     void findCandidatesEmpty() {
         // given
-        when(advertisementReader.findCandidates(any(Instant.class), eq(PURCHASE_MAX_BILLING_COUNT)))
+        when(advertisementReader.findCandidates(any(Instant.class), eq(BLOCKED_CATEGORIES), eq(FORMATS), eq(SIZES)))
                 .thenReturn(List.of());
 
         // when
-        List<AdvertisementCandidate> result = advertisementQueryService.findCandidates();
+        List<AdvertisementCandidate> result =
+                advertisementQueryService.findCandidates(BLOCKED_CATEGORIES, FORMATS, SIZES);
 
         // then
         assertNotNull(result);
@@ -101,7 +115,7 @@ class AdvertisementQueryServiceTest {
     @DisplayName("광고 ID로 광고주 ID 조회 성공")
     void getAdvertiserIdByAdvertisementId() {
         // given
-        when(advertisementReader.getAdvertisement(10L)).thenReturn(createAdvertisementInfo());
+        when(advertisementReader.getAdvertisement(10L)).thenReturn(createAdvertisementInfo(10L));
 
         // when
         Long advertiserId = advertisementQueryService.getAdvertiserIdByAdvertisementId(10L);
@@ -124,9 +138,20 @@ class AdvertisementQueryServiceTest {
         );
     }
 
-    private AdvertisementInfo createAdvertisementInfo() {
+    private CreativeInfo createCreativeInfo(Long creativeId, Long advertisementId) {
+        return new CreativeInfo(
+                creativeId,
+                advertisementId,
+                "BANNER",
+                "LEADERBOARD",
+                "https://cdn.example.com/" + creativeId + ".png",
+                Instant.parse("2026-11-28T09:00:00Z")
+        );
+    }
+
+    private AdvertisementInfo createAdvertisementInfo(Long advertisementId) {
         return new AdvertisementInfo(
-                10L,
+                advertisementId,
                 1L,
                 "테스트 광고",
                 BigDecimal.valueOf(1_000_000),
