@@ -56,11 +56,15 @@ public class BillingService {
         /*
             9. 과금액 및 예약 금액 계산
             - CPM = impressionPrice / 1000
-            - CPA 예약 금액 = conversionPrice (1회분)
-            - 총 차감액 = CPM + CPA
+            - CPA 예약 금액 = conversionPrice * 1,000회 노출당 예상 전환 수 * 안전 배수 / 1000 (소수 셋째 자리까지 올림)
+            - 총 차감액 = CPM + CPA 예약 금액
         */
         BigDecimal cpm = impressionPrice.divide(BigDecimal.valueOf(1000), 3, RoundingMode.UNNECESSARY);
-        BigDecimal totalDeduction = cpm.add(conversionPrice);
+        BigDecimal reservationAmount = conversionPrice
+                .multiply(adSelectionInfo.expectedConversionsPerThousandImpressions())
+                .multiply(billingProperties.reservation().safetyMultiplier())
+                .divide(BigDecimal.valueOf(1000), 3, RoundingMode.UP);
+        BigDecimal totalDeduction = cpm.add(reservationAmount);
 
         // 10. CPM 과금 내역 저장
         //     - billing 테이블
@@ -84,12 +88,13 @@ public class BillingService {
                 adSelectionInfo.advertisementId(),
                 adSelectionInfo.advertisementType(),
                 impressionId,
-                conversionPrice,
-                expiresAt
+                reservationAmount,
+                expiresAt,
+                conversionPrice
         );
 
         // 12. 광고 예산 차감
-        //     - budgetAmount -= (CPM + CPA)
+        //     - budgetAmount -= (CPM + CPA 예약 금액)
         //     - 마이너스 허용
         int deducted = advertisementQueryPort.deduct(adSelectionInfo.advertisementId(), totalDeduction);
 
@@ -129,12 +134,30 @@ public class BillingService {
                 cpaReservationInfo.advertisementId(),
                 cpaReservationInfo.impressionId(),
                 conversionId,
-                cpaReservationInfo.reservationAmount()
+                cpaReservationInfo.conversionPrice()
         );
     }
 
-    // RESERVED: 확정만
+    // RESERVED: 나머지 차감 -> 확정
     private void confirmReserved(CpaReservationInfo cpaReservationInfo) {
+        // 나머지 = 청구할 예산 - 노출 때 미리 뺀 예산
+        BigDecimal remaining = cpaReservationInfo.conversionPrice()
+                        .subtract(cpaReservationInfo.reservationAmount());
+
+        // 전액을 미리 뺀 예약은 나머지가 0이므로 차감하지 않는다
+        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            int deducted = advertisementQueryPort.deduct(
+                    cpaReservationInfo.advertisementId(),
+                    remaining
+            );
+
+            if (deducted != 1) throw new AdvertisementNotFoundException(
+                    "해당 광고가 존재하지 않습니다. "
+                    + "advertisementId: " + cpaReservationInfo.advertisementId()
+                    + ", advertiserId: " + cpaReservationInfo.advertiserId()
+            );
+        }
+
         cpaReservationUpdater.confirm(
                 cpaReservationInfo.reservationId()
         );
@@ -144,7 +167,7 @@ public class BillingService {
     private void confirmRefunded(CpaReservationInfo cpaReservationInfo) {
         int deducted = advertisementQueryPort.deduct(
                 cpaReservationInfo.advertisementId(),
-                cpaReservationInfo.reservationAmount()
+                cpaReservationInfo.conversionPrice()
         );
 
         if (deducted != 1) throw new AdvertisementNotFoundException(
@@ -170,7 +193,7 @@ public class BillingService {
 
         int deducted = advertisementQueryPort.deduct(
                 cpaReservationInfo.advertisementId(),
-                cpaReservationInfo.reservationAmount()
+                cpaReservationInfo.conversionPrice()
         );
 
         if (deducted != 1) throw new AdvertisementNotFoundException(

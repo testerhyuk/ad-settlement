@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 "spring.sql.init.mode=always",
                 "spring.flyway.enabled=false",
                 "billing.reservation.expiration-duration=1",
+                "billing.reservation.safety-multiplier=10",
                 "billing.conversion.purchase-max-billing-count=5"
         }
 )

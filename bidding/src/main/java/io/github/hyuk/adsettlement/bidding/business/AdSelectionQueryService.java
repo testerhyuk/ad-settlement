@@ -41,7 +41,8 @@ public class AdSelectionQueryService {
                 adSelectionInfo.advertisementId(),
                 adSelectionInfo.advertisementType(),
                 adSelectionInfo.impressionPrice(),
-                adSelectionInfo.conversionPrice()
+                adSelectionInfo.conversionPrice(),
+                adSelectionInfo.expectedConversionsPerThousandImpressions()
         );
     }
 

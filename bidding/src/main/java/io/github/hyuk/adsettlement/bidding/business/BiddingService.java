@@ -1,22 +1,18 @@
 package io.github.hyuk.adsettlement.bidding.business;
 
-import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
-import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
-import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementQueryResponse;
+import io.github.hyuk.adsettlement.bidding.business.model.*;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
+import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementSpendQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.HiddenAdvertiserQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
-import io.github.hyuk.adsettlement.bidding.implement.AdSelectionReader;
-import io.github.hyuk.adsettlement.bidding.implement.AdvertisementRanker;
-import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
-import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
-import io.github.hyuk.adsettlement.bidding.implement.BlockedDomainFilter;
+import io.github.hyuk.adsettlement.bidding.implement.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,6 +27,8 @@ public class BiddingService {
     private final BlockedDomainFilter blockedDomainFilter;
     private final AdSelectionReader adSelectionReader;
     private final HiddenAdvertiserQueryPort hiddenAdvertiserQueryPort;
+    private final AdvertisementSpendQueryPort advertisementSpendQueryPort;
+    private final BudgetPacer budgetPacer;
 
     public Optional<AdvertisementSelectionResult> requestAdvertisements(
             Long publisherId,
@@ -38,6 +36,8 @@ public class BiddingService {
             UUID visitorId,
             String origin
     ) {
+        Instant now = Instant.now();
+
         // 1. 퍼블리셔 및 광고 지면 검증
         PublisherPlacementQueryResponse queryResponse = publisherPlacementQueryPort.validateActivePlacement(
                 publisherId,
@@ -68,7 +68,7 @@ public class BiddingService {
             // 4. 최대 횟수만큼 뽑힌 광고 제외
             List<Long> excludedAdvertisementIds = adSelectionReader.findExcludedAdvertisementIds(
                     visitorId,
-                    Instant.now()
+                    now
             );
 
             remaining = remaining.stream()
@@ -89,7 +89,19 @@ public class BiddingService {
             log.debug("방문자가 숨긴 광고 제외 후 후보 개수 : {}", remaining.size());
         }
 
-        // 6. TODO: 예산 페이싱
+        // 6. 예산 페이싱
+        if (!remaining.isEmpty()) {
+            List<Long> advertisementIds = remaining.stream()
+                    .map(AdvertisementCandidate::advertisementId)
+                    .toList();
+
+            Map<Long, AdvertisementSpend> spends = advertisementSpendQueryPort.getSpends(
+                    advertisementIds,
+                    now
+            );
+
+            remaining = budgetPacer.filter(remaining, spends, now);
+        }
 
         // 7. 광고 랭킹 산정 및 최종 후보 선정
         Optional<AdvertisementRankingResult> rankingResult = advertisementRanker.rankSystem(

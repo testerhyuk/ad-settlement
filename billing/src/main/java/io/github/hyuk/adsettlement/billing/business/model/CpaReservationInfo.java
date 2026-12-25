@@ -16,6 +16,7 @@ public record CpaReservationInfo(
         boolean purchase,
         Instant createdAt,
         Instant expiresAt,
-        Instant updatedAt
+        Instant updatedAt,
+        BigDecimal conversionPrice
 ) {
 }

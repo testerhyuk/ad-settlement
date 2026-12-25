@@ -23,7 +23,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -34,6 +33,7 @@ import static org.mockito.Mockito.verify;
                 "spring.sql.init.mode=always",
                 "spring.flyway.enabled=false",
                 "billing.reservation.expiration-duration=1",
+                "billing.reservation.safety-multiplier=10",
                 "billing.conversion.purchase-max-billing-count=5"
         }
 )
@@ -185,9 +185,10 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
         runConcurrentConversions(impressionId, requestCount);
 
         // then
-        // 첫 전환만 선차감분으로 과금되고, 나머지는 CONFIRMED를 보고 과금하지 않는다
+        // 첫 전환만 과금되고, 이후 전환은 CONFIRMED를 보고 과금하지 않는다
         assertEquals(1L, countCpaBillings(impressionId));
-        verify(advertisementQueryPort, never()).deduct(any(), any());
+        verify(advertisementQueryPort, times(1)).deduct(any(), any());
+        verifyDeducted(fixture, CONVERSION_PRICE.subtract(RESERVATION_AMOUNT), 1);
         assertEquals(ReservationStatus.CONFIRMED, reservationStatus(impressionId));
     }
 
@@ -210,11 +211,9 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
         // 동시에 들어와도 최대 과금 횟수를 넘지 않는다
         assertEquals(purchaseMaxBillingCount, countCpaBillings(impressionId));
 
-        // 첫 전환은 선차감분을 사용하므로 예산 차감은 (최대 횟수 - 1)번
-        verify(advertisementQueryPort, times(purchaseMaxBillingCount - 1)).deduct(
-                eq(fixture.advertisementId()),
-                argThat(amount -> amount.compareTo(new BigDecimal("250")) == 0)
-        );
+        // 첫 전환은 선차감한 금액을 뺀 나머지만, 이후 전환은 전환 단가 전액을 차감한다
+        verifyDeducted(fixture, CONVERSION_PRICE.subtract(RESERVATION_AMOUNT), 1);
+        verifyDeducted(fixture, CONVERSION_PRICE, purchaseMaxBillingCount - 1);
 
         assertEquals(ReservationStatus.CONFIRMED, reservationStatus(impressionId));
     }
@@ -268,6 +267,13 @@ class BillingConcurrencyTest extends BillingIntegrationTestSupport {
                 start.countDown();
             }
         }
+    }
+
+    private void verifyDeducted(TestFixture fixture, BigDecimal expectedAmount, int times) {
+        verify(advertisementQueryPort, times(times)).deduct(
+                eq(fixture.advertisementId()),
+                argThat(amount -> amount.compareTo(expectedAmount) == 0)
+        );
     }
 
     private long countCpaBillings(UUID impressionId) {

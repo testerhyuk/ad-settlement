@@ -3,17 +3,21 @@ package io.github.hyuk.adsettlement.bidding.business;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementRankingResult;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
+import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSpend;
 import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementQueryResponse;
 import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementCandidatesQueryPort;
+import io.github.hyuk.adsettlement.bidding.business.port.AdvertisementSpendQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.HiddenAdvertiserQueryPort;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
 import io.github.hyuk.adsettlement.bidding.implement.AdSelectionAppender;
 import io.github.hyuk.adsettlement.bidding.implement.AdSelectionReader;
 import io.github.hyuk.adsettlement.bidding.implement.AdvertisementRanker;
 import io.github.hyuk.adsettlement.bidding.implement.BlockedDomainFilter;
+import io.github.hyuk.adsettlement.bidding.implement.BudgetPacer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -22,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -56,6 +61,12 @@ class BiddingServiceTest {
     @Mock
     private HiddenAdvertiserQueryPort hiddenAdvertiserQueryPort;
 
+    @Mock
+    private AdvertisementSpendQueryPort advertisementSpendQueryPort;
+
+    @Mock
+    private BudgetPacer budgetPacer;
+
     // 외부 의존이 없어 실제 객체를 쓴다
     @Spy
     private BlockedDomainFilter blockedDomainFilter = new BlockedDomainFilter();
@@ -70,13 +81,14 @@ class BiddingServiceTest {
     private final AdvertisementCandidate normal = createCandidate(50L, 20L, "https://c.com");
 
     @Test
-    @DisplayName("차단 도메인, 빈도 제한, 숨긴 광고주를 뺀 후보만 순위로 넘기고 1등을 저장한다")
+    @DisplayName("차단 도메인, 빈도 제한, 숨긴 광고주를 뺀 후보만 페이싱과 순위로 넘기고 1등을 저장한다")
     void requestAdvertisementsSuccess() {
         // given
         givenCandidates(blockedDomain, frequent, hidden, normal);
         when(adSelectionReader.findExcludedAdvertisementIds(eq(VISITOR_ID), any(Instant.class)))
                 .thenReturn(List.of(20L));
         when(hiddenAdvertiserQueryPort.getHiddenAdvertiserIds(VISITOR_ID)).thenReturn(List.of(50L));
+        givenPacing(List.of(normal), List.of(normal));
 
         AdvertisementRankingResult rankingResult = createRankingResult(normal);
         UUID adSelectionId = UUID.randomUUID();
@@ -98,6 +110,7 @@ class BiddingServiceTest {
     void requestAdvertisementsWithoutVisitorId() {
         // given
         givenCandidates(blockedDomain, frequent, hidden, normal);
+        givenPacing(List.of(frequent, hidden, normal), List.of(frequent, hidden, normal));
 
         AdvertisementRankingResult rankingResult = createRankingResult(frequent);
         UUID adSelectionId = UUID.randomUUID();
@@ -113,6 +126,62 @@ class BiddingServiceTest {
         // then
         assertEquals(adSelectionId, result.orElseThrow().adSelectionId());
         verifyNoInteractions(adSelectionReader, hiddenAdvertiserQueryPort);
+    }
+
+    @Test
+    @DisplayName("페이싱을 통과한 후보만 순위로 넘긴다")
+    void requestAdvertisementsWithPacing() {
+        // given
+        givenCandidates(frequent, hidden, normal);
+        givenPacing(List.of(frequent, hidden, normal), List.of(hidden));
+
+        AdvertisementRankingResult rankingResult = createRankingResult(hidden);
+        UUID adSelectionId = UUID.randomUUID();
+
+        when(advertisementRanker.rankSystem(List.of(hidden), PUBLISHER_TOPICS))
+                .thenReturn(Optional.of(rankingResult));
+        when(adSelectionAppender.append(rankingResult, 1L, 10L, null)).thenReturn(adSelectionId);
+
+        // when
+        Optional<AdvertisementSelectionResult> result =
+                biddingService.requestAdvertisements(1L, 10L, null, ORIGIN);
+
+        // then
+        assertEquals(Optional.of(new AdvertisementSelectionResult(adSelectionId, hidden)), result);
+    }
+
+    @Test
+    @DisplayName("쓴 돈 조회와 페이싱은 같은 시각을 기준으로 한다")
+    void requestAdvertisementsWithSameTime() {
+        // given
+        givenCandidates(normal);
+        givenPacing(List.of(normal), List.of(normal));
+        when(advertisementRanker.rankSystem(List.of(normal), PUBLISHER_TOPICS)).thenReturn(Optional.empty());
+
+        // when
+        biddingService.requestAdvertisements(1L, 10L, null, ORIGIN);
+
+        // then
+        ArgumentCaptor<Instant> spendTime = ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> pacingTime = ArgumentCaptor.forClass(Instant.class);
+        verify(advertisementSpendQueryPort).getSpends(any(), spendTime.capture());
+        verify(budgetPacer).filter(any(), any(), pacingTime.capture());
+
+        assertEquals(spendTime.getValue(), pacingTime.getValue());
+    }
+
+    @Test
+    @DisplayName("페이싱으로 후보가 모두 빠지면 빈 결과를 반환하고 저장하지 않는다")
+    void requestAdvertisementsWithAllPaced() {
+        // given
+        givenCandidates(normal);
+        givenPacing(List.of(normal), List.of());
+        when(advertisementRanker.rankSystem(List.of(), PUBLISHER_TOPICS)).thenReturn(Optional.empty());
+
+        // when & then
+        assertTrue(biddingService.requestAdvertisements(1L, 10L, null, ORIGIN).isEmpty());
+
+        verifyNoInteractions(adSelectionAppender);
     }
 
     @Test
@@ -132,7 +201,7 @@ class BiddingServiceTest {
     }
 
     @Test
-    @DisplayName("광고 후보가 없으면 빈 결과를 반환하고 저장하지 않는다")
+    @DisplayName("광고 후보가 없으면 쓴 돈을 조회하지 않고, 빈 결과를 반환하며 저장하지 않는다")
     void requestAdvertisementsWithEmptyCandidates() {
         // given
         givenCandidates();
@@ -141,7 +210,19 @@ class BiddingServiceTest {
         // when & then
         assertTrue(biddingService.requestAdvertisements(1L, 10L, VISITOR_ID, ORIGIN).isEmpty());
 
-        verifyNoInteractions(adSelectionAppender);
+        verifyNoInteractions(advertisementSpendQueryPort, budgetPacer, adSelectionAppender);
+    }
+
+    // before의 쓴 돈을 조회해 페이싱에 넘기면 after만 남는다
+    private void givenPacing(List<AdvertisementCandidate> before, List<AdvertisementCandidate> after) {
+        List<Long> advertisementIds = before.stream().map(AdvertisementCandidate::advertisementId).toList();
+        Map<Long, AdvertisementSpend> spends = Map.of(
+                before.getFirst().advertisementId(),
+                new AdvertisementSpend(BigDecimal.ONE, BigDecimal.TEN)
+        );
+
+        when(advertisementSpendQueryPort.getSpends(eq(advertisementIds), any(Instant.class))).thenReturn(spends);
+        when(budgetPacer.filter(eq(before), eq(spends), any(Instant.class))).thenReturn(after);
     }
 
     // 지면의 차단 카테고리, 형식, 크기가 후보 조회에 그대로 넘어가야 candidates가 나온다

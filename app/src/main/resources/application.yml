@@ -41,10 +41,20 @@ bidding:
   frequency:
     max-count: 3
     window: PT24H
+  pacing:
+    zone: Asia/Seoul
+    daily-limit-multiplier: 2
+    monthly-limit-multiplier: 30.4
+    max-throttle-rate: 0.9
+    # 출처 : https://internettrend.co.kr/reports/visit-hour
+    # 0시부터 23시까지 시간별 비중(%) - 인터넷트렌드, 국내 웹사이트 방문 시간 비율, 전체 업종, 2025-12-20 ~ 2026-12-19
+    hourly-weights: [ 3.29, 2.42, 2.03, 1.86, 1.85, 1.97, 2.33, 2.96, 3.90, 5.49, 5.87, 5.82,
+                      5.01, 5.63, 5.74, 5.80, 5.77, 5.51, 4.69, 4.57, 4.58, 4.63, 4.40, 3.90 ]
 
 billing:
   reservation:
     expiration-duration: 1
+    safety-multiplier: 10
   conversion:
     purchase-max-billing-count: 5
   refund:

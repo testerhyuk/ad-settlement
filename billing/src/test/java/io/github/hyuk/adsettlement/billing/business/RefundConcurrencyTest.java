@@ -34,7 +34,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +44,7 @@ import static org.mockito.Mockito.when;
                 "spring.sql.init.mode=always",
                 "spring.flyway.enabled=false",
                 "billing.reservation.expiration-duration=1",
+                "billing.reservation.safety-multiplier=10",
                 "billing.conversion.purchase-max-billing-count=5"
         }
 )
@@ -52,6 +52,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
 
     private static final Long AD_A = 100L;
     private static final Long AD_B = 200L;
+    // 노출 때 미리 뺀 돈
     private static final BigDecimal AMOUNT = new BigDecimal("250");
     private static final Instant EXPIRED_AT = Instant.parse("2026-01-01T00:00:00Z");
 
@@ -89,10 +90,10 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         );
 
         // then
-        // 선차감한 금액이 전환 과금으로 확정된다
+        // 환불 없이, 선차감한 금액을 뺀 나머지만 차감한다
         assertEquals(0, refundedCount);
         assertConfirmedAndBilledOnce(reservation, impressionId);
-        verifyNoInteractions(advertisementQueryPort);
+        verifyOnlyRemainingDeducted();
     }
 
     @Test
@@ -113,7 +114,7 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         );
 
         // then
-        // 환불로 돌려준 금액을 전환 과금에서 다시 차감한다
+        // 선차감한 금액을 돌려줬으므로 전환 단가 전액을 차감한다
         assertConfirmedAndBilledOnce(reservation, impressionId);
         verifyRestoredAndDeducted();
     }
@@ -144,11 +145,11 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         int refundedCount = results.getFirst();
 
         if (refundedCount == 1) {
-            // 환불이 먼저: 복구 1번 + 재차감 1번
+            // 환불이 먼저: 선차감 금액 복구 1번 + 전환 단가 전액 차감 1번
             verifyRestoredAndDeducted();
         } else {
-            // 전환이 먼저: 예산 변화 없음
-            verifyNoInteractions(advertisementQueryPort);
+            // 전환이 먼저: 나머지 차감 1번
+            verifyOnlyRemainingDeducted();
         }
     }
 
@@ -202,7 +203,15 @@ class RefundConcurrencyTest extends BillingIntegrationTestSupport {
         );
         verify(advertisementQueryPort, times(1)).deduct(
                 eq(AD_A),
-                argThat(amount -> amount.compareTo(AMOUNT) == 0)
+                argThat(amount -> amount.compareTo(CONVERSION_PRICE) == 0)
+        );
+        verifyNoMoreInteractions(advertisementQueryPort);
+    }
+
+    private void verifyOnlyRemainingDeducted() {
+        verify(advertisementQueryPort, times(1)).deduct(
+                eq(AD_A),
+                argThat(amount -> amount.compareTo(CONVERSION_PRICE.subtract(AMOUNT)) == 0)
         );
         verifyNoMoreInteractions(advertisementQueryPort);
     }

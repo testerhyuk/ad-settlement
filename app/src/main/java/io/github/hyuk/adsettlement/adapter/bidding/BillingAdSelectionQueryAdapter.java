@@ -24,7 +24,8 @@ public class BillingAdSelectionQueryAdapter implements AdSelectionQueryPort {
                 result.advertisementId(),
                 result.advertisementType(),
                 result.impressionPrice(),
-                result.conversionPrice()
+                result.conversionPrice(),
+                result.expectedConversionsPerThousandImpressions()
         );
     }
 }
