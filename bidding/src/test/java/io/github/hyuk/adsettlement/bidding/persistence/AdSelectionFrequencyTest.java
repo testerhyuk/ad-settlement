@@ -85,7 +85,7 @@ class AdSelectionFrequencyTest extends PostgresTestContainerConfig {
                     BigDecimal.valueOf(1000), BigDecimal.valueOf(10000),
                     new BigDecimal("0.08"), BigDecimal.valueOf(1800),
                     NOW.minus(ago), NOW.plus(Duration.ofDays(1)),
-                    "https://shop.example.com", visitorId
+                    "https://shop.example.com", visitorId, 1L
             ));
         }
     }

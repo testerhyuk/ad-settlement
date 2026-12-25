@@ -44,6 +44,7 @@ public class AdvertisementCandidatesQueryAdapter implements AdvertisementCandida
                                 .map(cr -> {
                                     return new AdvertisementCandidate.CreativeInfo(
                                             cr.creativeId(),
+                                            cr.format(),
                                             cr.size(),
                                             cr.imageUrl()
                                     );

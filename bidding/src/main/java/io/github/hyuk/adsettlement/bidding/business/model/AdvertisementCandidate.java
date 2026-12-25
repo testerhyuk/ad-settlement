@@ -24,6 +24,7 @@ public record AdvertisementCandidate(
 ) {
     public record CreativeInfo(
             Long creativeId,
+            String format,
             String size,
             String imageUrl
     ) {

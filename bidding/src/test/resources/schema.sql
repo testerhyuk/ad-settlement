@@ -1,4 +1,4 @@
--- 다른 모듈 테이블(advertisement, publisher, ad_placement)을 참조하는 FK는 뺐다
+-- 다른 모듈 테이블(advertisement, publisher, ad_placement, creative)을 참조하는 FK는 뺐다
 create table ad_selection (
     ad_selection_id UUID primary key,
     advertisement_id bigint not null,
@@ -12,7 +12,8 @@ create table ad_selection (
     selected_at timestamptz not null,
     expires_at timestamptz not null,
     landing_url text not null,
-    visitor_id UUID
+    visitor_id UUID,
+    creative_id bigint
 );
 
 create index idx_ad_selection_visitor_id_selected_at

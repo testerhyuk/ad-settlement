@@ -14,6 +14,7 @@ import io.github.hyuk.adsettlement.bidding.business.BiddingService;
 import io.github.hyuk.adsettlement.publisher.business.AdPlacementService;
 import io.github.hyuk.adsettlement.publisher.business.PublisherService;
 import io.github.hyuk.adsettlement.publisher.exception.DuplicateSiteUrlException;
+import io.github.hyuk.adsettlement.publisher.exception.OriginMismatchException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,7 +111,6 @@ class LoginCheckInterceptorTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
-            "/api/v1/bidding/requests",
             "/api/v1/ad-events/impressions",
             "/api/v1/ad-events/clicks",
             "/api/v1/ad-events/conversions",
@@ -122,6 +123,27 @@ class LoginCheckInterceptorTest {
     void publicApis(String url) throws Exception {
         mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("광고 요청은 로그인 없이 부를 수 있다: 파라미터 없이 보내면 401이 아니라 400이 나온다")
+    void biddingIsPublic() throws Exception {
+        mockMvc.perform(get("/api/v1/bidding/requests"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("광고 요청의 출처가 다르면 403을 반환하고 출처 허용 헤더를 붙이지 않는다")
+    void biddingOriginMismatch() throws Exception {
+        when(biddingService.requestAdvertisements(any(), any(), any(), any()))
+                .thenThrow(new OriginMismatchException("등록된 사이트의 요청이 아닙니다."));
+
+        mockMvc.perform(get("/api/v1/bidding/requests")
+                        .param("publisherId", "8")
+                        .param("placementId", "101")
+                        .header("Origin", "https://copy.com"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
     @Test

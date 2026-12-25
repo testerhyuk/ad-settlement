@@ -1,11 +1,13 @@
 package io.github.hyuk.adsettlement.adapter.publisher;
 
-import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementQueryResponse;
+import io.github.hyuk.adsettlement.bidding.business.model.PublisherPlacementsQueryResponse;
 import io.github.hyuk.adsettlement.bidding.business.port.PublisherPlacementQueryPort;
 import io.github.hyuk.adsettlement.publisher.business.PublisherPlacementQueryService;
-import io.github.hyuk.adsettlement.publisher.business.model.PublisherPlacementResponse;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherPlacementsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -13,20 +15,28 @@ public class PublisherPlacementQueryAdapter implements PublisherPlacementQueryPo
     private final PublisherPlacementQueryService publisherPlacementQueryService;
 
     @Override
-    public PublisherPlacementQueryResponse validateActivePlacement(Long publisherId, Long placementId, String origin) {
-        PublisherPlacementResponse response = publisherPlacementQueryService.validateActivePlacement(
+    public PublisherPlacementsQueryResponse validateActivePlacements(
+            Long publisherId,
+            List<Long> placementIds,
+            String origin
+    ) {
+        PublisherPlacementsResponse response = publisherPlacementQueryService.validateActivePlacements(
                 publisherId,
-                placementId,
+                placementIds,
                 origin
         );
 
-        return new PublisherPlacementQueryResponse(
-                response.placementId(),
-                response.format(),
-                response.size(),
+        return new PublisherPlacementsQueryResponse(
+                response.topics(),
                 response.blockedCategories(),
                 response.blockedDomains(),
-                response.topics()
+                response.placements().stream()
+                        .map(placement -> new PublisherPlacementsQueryResponse.Placement(
+                                placement.placementId(),
+                                placement.format(),
+                                placement.size()
+                        ))
+                        .toList()
         );
     }
 }
