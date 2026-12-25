@@ -18,11 +18,15 @@ public class AdvertisementController {
     private final AdvertisementService advertisementService;
 
     @PostMapping("/api/v1/advertisements")
-    public ResponseEntity<AdvertisementResponse> register(@RequestBody @Valid AdvertisementRequest request) {
+    public ResponseEntity<AdvertisementResponse> register(
+            @RequestAttribute("advertiserId") Long advertiserId,
+            @RequestBody @Valid AdvertisementRequest request
+    ) {
         AdvertisementResponseModel advertisementResponseModel = advertisementService.register(
-                request.advertiserId(),
+                advertiserId,
                 request.advertisementName(),
                 request.budgetAmount(),
+                request.averageDailyBudget(),
                 request.impressionPrice(),
                 request.conversionPrice(),
                 request.status(),
@@ -30,6 +34,7 @@ public class AdvertisementController {
                 request.startedAt(),
                 request.expiredAt(),
                 request.landingUrl(),
+                request.topics(),
                 request.categories()
         );
 
@@ -40,13 +45,38 @@ public class AdvertisementController {
 
     @GetMapping("/api/v1/advertisements/{advertisementId}")
     public ResponseEntity<AdvertisementDetailResponse> getAdvertisement(
-            @PathVariable("advertisementId") Long advertisementId
+            @PathVariable("advertisementId") Long advertisementId,
+            @RequestAttribute("advertiserId") Long advertiserId
     ) {
         AdvertisementDetailResponseModel advertisementDetailResponseModel =
-                advertisementService.getAdvertisement(advertisementId);
+                advertisementService.getAdvertisement(advertisementId, advertiserId);
 
         AdvertisementDetailResponse response = AdvertisementDetailResponse.from(advertisementDetailResponseModel);
 
         return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PostMapping("/api/v1/advertisements/{advertisementId}/resume")
+    public ResponseEntity<Void> resumeAdvertisement(
+            @PathVariable("advertisementId") Long advertisementId,
+            @RequestAttribute("advertiserId") Long advertiserId
+    ) {
+        advertisementService.resumeAdvertisement(advertisementId, advertiserId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/v1/admin/advertisements/{advertisementId}/ban")
+    public ResponseEntity<Void> banAdvertisement(@PathVariable("advertisementId") Long advertisementId) {
+        advertisementService.banAdvertisement(advertisementId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/v1/admin/advertisements/{advertisementId}/unban")
+    public ResponseEntity<Void> unbanAdvertisement(@PathVariable("advertisementId") Long advertisementId) {
+        advertisementService.unbanAdvertisement(advertisementId);
+
+        return ResponseEntity.noContent().build();
     }
 }

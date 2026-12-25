@@ -10,6 +10,7 @@ import io.github.hyuk.adsettlement.advertising.exception.DuplicateBusinessRegist
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertiserAppender;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertiserReader;
+import io.github.hyuk.adsettlement.advertising.implement.AdvertiserUpdater;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,9 @@ class AdvertiserServiceTest {
     @Mock
     private AdvertisementReader advertisementReader;
 
+    @Mock
+    private AdvertiserUpdater advertiserUpdater;
+
     @InjectMocks
     private AdvertiserService advertiserService;
 
@@ -47,7 +51,7 @@ class AdvertiserServiceTest {
     void register() {
         // given
         when(advertiserAppender.append("A", "1234567890"))
-                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", "ACTIVE", CREATED_AT));
 
         // when
         AdvertiserResponseModel response = advertiserService.register("A", "1234567890");
@@ -56,6 +60,7 @@ class AdvertiserServiceTest {
         assertEquals(1L, response.advertiserId());
         assertEquals("A", response.advertiserName());
         assertEquals("1234567890", response.businessRegistrationNumber());
+        assertEquals("ACTIVE", response.status());
         assertEquals(CREATED_AT, response.createdAt());
 
         verify(advertiserReader).validateNotExists("1234567890");
@@ -84,7 +89,7 @@ class AdvertiserServiceTest {
     void getAdvertiser() {
         // given
         when(advertiserReader.getById(1L))
-                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", "ACTIVE", CREATED_AT));
 
         // when
         AdvertiserResponseModel response = advertiserService.getAdvertiser(1L);
@@ -116,13 +121,14 @@ class AdvertiserServiceTest {
     void getAdvertiserWithAdvertisementList() {
         // given
         when(advertiserReader.getById(1L))
-                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", CREATED_AT));
+                .thenReturn(new AdvertiserInfo(1L, "A", "1234567890", "ACTIVE", CREATED_AT));
 
         AdvertisementInfo advertisementInfo = new AdvertisementInfo(
                 10L,
                 1L,
                 "A 광고",
                 BigDecimal.valueOf(1_000_000),
+                BigDecimal.valueOf(50_000),
                 BigDecimal.valueOf(1_000),
                 BigDecimal.valueOf(5_000),
                 "ACTIVE",
@@ -131,6 +137,7 @@ class AdvertiserServiceTest {
                 Instant.parse("2026-12-01T00:00:00Z"),
                 Instant.parse("2026-12-31T23:59:59Z"),
                 "https://shop.example.com/product/10",
+                new TreeSet<>(List.of("FOOD")),
                 new TreeSet<>(List.of("ALCOHOL"))
         );
 
@@ -161,11 +168,24 @@ class AdvertiserServiceTest {
     }
 
     @Test
+    @DisplayName("광고주 차단과 해제는 광고주 ID를 Updater에 넘긴다")
+    void blockAndUnblock() {
+        // when
+        advertiserService.blockAdvertiser(1L);
+        advertiserService.unblockAdvertiser(2L);
+
+        // then
+        verify(advertiserUpdater).block(1L);
+        verify(advertiserUpdater).unblock(2L);
+        verifyNoMoreInteractions(advertiserUpdater);
+    }
+
+    @Test
     @DisplayName("등록된 광고가 없는 광고주는 빈 광고 목록 반환")
     void getAdvertiserWithEmptyAdvertisementList() {
         // given
         when(advertiserReader.getById(1L))
-                .thenReturn(new AdvertiserInfo(1L, "신규 광고주", "1234567890", CREATED_AT));
+                .thenReturn(new AdvertiserInfo(1L, "신규 광고주", "1234567890", "ACTIVE", CREATED_AT));
 
         when(advertisementReader.getAdvertisementList(1L))
                 .thenReturn(List.of());

@@ -8,6 +8,7 @@ public record AdSelectionInfo(
         Long advertisementId,
         String advertisementType,
         BigDecimal impressionPrice,
-        BigDecimal conversionPrice
+        BigDecimal conversionPrice,
+        BigDecimal expectedConversionsPerThousandImpressions
 ) {
 }

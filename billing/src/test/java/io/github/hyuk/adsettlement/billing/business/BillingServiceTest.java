@@ -1,5 +1,6 @@
 package io.github.hyuk.adsettlement.billing.business;
 
+import io.github.hyuk.adsettlement.billing.business.model.AdSelectionInfo;
 import io.github.hyuk.adsettlement.billing.exception.AdvertisementTypeMismatchException;
 import io.github.hyuk.adsettlement.billing.exception.AdvertisementNotFoundException;
 import io.github.hyuk.adsettlement.billing.exception.CpaReservationNotFoundException;
@@ -11,6 +12,8 @@ import io.github.hyuk.adsettlement.billing.persistence.enums.ReservationStatus;
 import io.github.hyuk.adsettlement.billing.support.BillingIntegrationTestSupport;
 import io.github.hyuk.adsettlement.billing.support.BillingTestApplicationConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
@@ -29,6 +32,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(
@@ -38,13 +42,14 @@ import static org.mockito.Mockito.when;
                 "spring.sql.init.mode=always",
                 "spring.flyway.enabled=false",
                 "billing.reservation.expiration-duration=1",
+                "billing.reservation.safety-multiplier=10",
                 "billing.conversion.purchase-max-billing-count=5"
         }
 )
 class BillingServiceTest extends BillingIntegrationTestSupport {
 
-    // 픽스처의 전환 단가 (= CPA 예약 금액)
-    private static final BigDecimal CONVERSION_PRICE = new BigDecimal("250");
+    // 환불 전 전환에서 추가로 빼는 돈 = 전환 단가 - 노출 때 미리 뺀 돈
+    private static final BigDecimal REMAINING_AMOUNT = CONVERSION_PRICE.subtract(RESERVATION_AMOUNT);
 
     private static final int PURCHASE_MAX_BILLING_COUNT = 5;
 
@@ -84,15 +89,20 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         assertEquals(AdvertisementType.SIGN_UP, reservation.getAdvertisementType());
         assertEquals(
                 0,
-                reservation.getReservationAmount().compareTo(CONVERSION_PRICE)
+                reservation.getReservationAmount().compareTo(RESERVATION_AMOUNT)
+        );
+        // 전환 때 청구할 돈은 미리 뺀 돈과 따로 저장된다
+        assertEquals(
+                0,
+                reservation.getConversionPrice().compareTo(CONVERSION_PRICE)
         );
         assertNotNull(reservation.getExpiresAt());
 
-        // 총 차감액 검증
+        // 총 차감액 검증 (CPM + 선차감 금액)
         verify(advertisementQueryPort).deduct(
                 eq(fixture.advertisementId()),
                 argThat(amount ->
-                        amount.compareTo(new BigDecimal("251.500")) == 0
+                        amount.compareTo(new BigDecimal("5.500")) == 0
                 )
         );
 
@@ -122,6 +132,47 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
                 billingCreatedAt.toInstant().plus(Duration.ofHours(1)),
                 reservationExpiresAt.toInstant()
         );
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            // 전환 단가, 예상 전환 수, 선차감 금액
+            "10000, 0.04,  4",
+            "10000, 0.08,  8",
+            "10000, 0.104, 10.4",
+            // 소수 셋째 자리까지 올린다. 아주 작은 금액도 0원이 되지 않는다
+            "1,     0.04,  0.001",
+            "1234,  0.104, 1.284"
+    })
+    void 선차감_금액은_전환_단가에_예상_전환_수와_안전_배수를_곱해_소수_셋째_자리까지_올린다(
+            BigDecimal conversionPrice,
+            BigDecimal expectedConversions,
+            BigDecimal expectedReservationAmount
+    ) {
+
+        // given
+        TestFixture fixture = createFixture(1);
+        var impression = fixture.impressions().getFirst();
+
+        when(adSelectionQueryPort.getAdSelection(impression.adSelectionId()))
+                .thenReturn(new AdSelectionInfo(
+                        impression.adSelectionId(),
+                        fixture.advertisementId(),
+                        "SIGN_UP",
+                        new BigDecimal("1500"),
+                        conversionPrice,
+                        expectedConversions
+                ));
+
+        // when
+        billingService.deductCpm(impression.impressionId());
+
+        // then
+        CpaReservation reservation = reservation(impression.impressionId());
+
+        assertEquals(0, reservation.getReservationAmount().compareTo(expectedReservationAmount));
+        assertEquals(0, reservation.getConversionPrice().compareTo(conversionPrice));
+        verifyDeducted(fixture, new BigDecimal("1.5").add(expectedReservationAmount), 1);
     }
 
     @Test
@@ -169,7 +220,7 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
     // ===== 전환 과금 (deductCpa) =====
 
     @Test
-    void RESERVED_상태에서_전환되면_예산_차감_없이_CPA_과금하고_CONFIRMED로_바꾼다() {
+    void RESERVED_상태에서_전환되면_나머지만_차감하고_CPA_과금하고_CONFIRMED로_바꾼다() {
 
         // given
         TestFixture fixture = createFixture(1, "SIGN_UP");
@@ -184,12 +235,64 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         billingService.deductCpa(impressionId, conversionId);
 
         // then
-        // 노출 시점에 선차감했으므로 예산 차감 없음
-        verify(advertisementQueryPort, never()).deduct(any(), any());
+        // 노출 때 미리 뺀 돈을 제외한 나머지만 차감하고, 과금 내역에는 전환 단가를 남긴다
+        verifyDeducted(fixture, REMAINING_AMOUNT, 1);
+        verifyNoMoreInteractions(advertisementQueryPort);
 
         assertCpaBilling(impressionId, conversionId);
         assertEquals(1L, countCpaBillings(impressionId));
         assertEquals(ReservationStatus.CONFIRMED, reservationStatus(impressionId));
+    }
+
+    @Test
+    void 전환_단가_전액을_선차감한_예약은_전환되어도_예산을_차감하지_않는다() {
+
+        // given
+        // conversion_price 컬럼이 생기기 전의 예약은 두 금액이 같다
+        TestFixture fixture = createFixture(1, "SIGN_UP");
+        UUID impressionId = fixture.impressions().getFirst().impressionId();
+
+        billingService.deductCpm(impressionId);
+        clearInvocations(advertisementQueryPort);
+        jdbcTemplate.update(
+                "UPDATE cpa_reservation SET reservation_amount = conversion_price WHERE impression_id = ?",
+                impressionId
+        );
+
+        UUID conversionId = createConversion(impressionId);
+
+        // when
+        billingService.deductCpa(impressionId, conversionId);
+
+        // then
+        verify(advertisementQueryPort, never()).deduct(any(), any());
+        assertCpaBilling(impressionId, conversionId);
+        assertEquals(ReservationStatus.CONFIRMED, reservationStatus(impressionId));
+    }
+
+    @Test
+    void RESERVED_상태에서_나머지를_차감할_광고가_없으면_예외가_발생하고_과금하지_않는다() {
+
+        // given
+        TestFixture fixture = createFixture(1, "SIGN_UP");
+        UUID impressionId = fixture.impressions().getFirst().impressionId();
+
+        billingService.deductCpm(impressionId);
+        when(advertisementQueryPort.deduct(
+                eq(fixture.advertisementId()),
+                any(BigDecimal.class)
+        )).thenReturn(0);
+
+        UUID conversionId = createConversion(impressionId);
+
+        // when & then
+        assertThrows(
+                AdvertisementNotFoundException.class,
+                () -> billingService.deductCpa(impressionId, conversionId)
+        );
+
+        assertEquals(0L, countCpaBillings(impressionId));
+        assertEquals(ReservationStatus.RESERVED, reservationStatus(impressionId));
     }
 
     @Test
@@ -270,7 +373,8 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
         // CPA 과금은 최대 횟수까지만 저장된다
         assertEquals(PURCHASE_MAX_BILLING_COUNT, countCpaBillings(impressionId));
 
-        // 첫 전환은 선차감분을 사용하므로, 예산 차감은 (최대 횟수 - 1)번만 발생한다
+        // 첫 전환은 나머지만, 이후 전환은 전환 단가 전액을 차감한다
+        verifyDeducted(fixture, REMAINING_AMOUNT, 1);
         verifyConversionPriceDeducted(fixture, PURCHASE_MAX_BILLING_COUNT - 1);
 
         assertEquals(ReservationStatus.CONFIRMED, reservationStatus(impressionId));
@@ -357,9 +461,13 @@ class BillingServiceTest extends BillingIntegrationTestSupport {
     }
 
     private void verifyConversionPriceDeducted(TestFixture fixture, int times) {
+        verifyDeducted(fixture, CONVERSION_PRICE, times);
+    }
+
+    private void verifyDeducted(TestFixture fixture, BigDecimal expectedAmount, int times) {
         verify(advertisementQueryPort, times(times)).deduct(
                 eq(fixture.advertisementId()),
-                argThat(amount -> amount.compareTo(CONVERSION_PRICE) == 0)
+                argThat(amount -> amount.compareTo(expectedAmount) == 0)
         );
     }
 

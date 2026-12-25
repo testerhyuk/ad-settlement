@@ -28,6 +28,15 @@ import static org.mockito.Mockito.when;
 public abstract class BillingIntegrationTestSupport
         extends PostgresTestContainerConfig {
 
+    // 픽스처의 전환 단가 (전환 때 청구할 돈)
+    protected static final BigDecimal CONVERSION_PRICE = new BigDecimal("10000");
+
+    // 픽스처의 1,000회 노출당 예상 전환 수
+    protected static final BigDecimal EXPECTED_CONVERSIONS = new BigDecimal("0.04");
+
+    // 노출 때 미리 빼는 돈 = 전환 단가 × 예상 전환 수 × 안전 배수 / 1000
+    protected static final BigDecimal RESERVATION_AMOUNT = new BigDecimal("4");
+
     @Autowired
     protected BillingService billingService;
 
@@ -121,6 +130,7 @@ public abstract class BillingIntegrationTestSupport
      * 환불 배치 테스트용 CPA 예약 생성
      * - BillingService를 거치지 않고 원하는 상태/만료 시각의 예약을 바로 만든다
      * - cpa_reservation이 advertiser, ad_impression을 참조하므로 필요한 행을 함께 만든다
+     * - 전환 단가는 CONVERSION_PRICE로 저장한다
      *
      * @return 생성한 예약의 reservationId
      */
@@ -143,17 +153,19 @@ public abstract class BillingIntegrationTestSupport
                     advertisement_type,
                     impression_id,
                     reservation_amount,
+                    conversion_price,
                     status,
                     created_at,
                     expires_at
                 )
-                VALUES (?, ?, ?, 'SIGN_UP', ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, 'SIGN_UP', ?, ?, ?, ?, ?, ?)
                 """,
                 reservationId,
                 advertiserId,
                 advertisementId,
                 impressionId,
                 reservationAmount,
+                CONVERSION_PRICE,
                 status.name(),
                 Timestamp.from(expiresAt.minus(Duration.ofHours(1))),
                 Timestamp.from(expiresAt)
@@ -169,7 +181,6 @@ public abstract class BillingIntegrationTestSupport
         Long advertisementId = 100L;
 
         BigDecimal impressionPrice = new BigDecimal("1500");
-        BigDecimal conversionPrice = new BigDecimal("250");
 
         when(advertisementQueryPort.getAdvertiserId(advertisementId))
                 .thenReturn(advertiserId);
@@ -196,7 +207,8 @@ public abstract class BillingIntegrationTestSupport
                             advertisementId,
                             advertisementType,
                             impressionPrice,
-                            conversionPrice
+                            CONVERSION_PRICE,
+                            EXPECTED_CONVERSIONS
                     ));
 
             impressions.add(impression);
@@ -209,7 +221,7 @@ public abstract class BillingIntegrationTestSupport
         );
     }
 
-    private Long createAdvertiser() {
+    protected Long createAdvertiser() {
         return jdbcTemplate.queryForObject(
                 """
                 INSERT INTO advertiser (
@@ -228,7 +240,7 @@ public abstract class BillingIntegrationTestSupport
         );
     }
 
-    private ImpressionFixture createImpression() {
+    protected ImpressionFixture createImpression() {
         UUID adSelectionId = UUID.randomUUID();
         UUID impressionId = UUID.randomUUID();
 

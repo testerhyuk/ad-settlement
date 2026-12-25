@@ -48,6 +48,15 @@ public class PublisherExceptionHandler {
                 .body(Map.of("message", exception.getMessage()));
     }
 
+    @ExceptionHandler(InvalidPublisherTopicException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidPublisherTopic(
+            InvalidPublisherTopicException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
     @ExceptionHandler(InvalidBlockedDomainException.class)
     public ResponseEntity<Map<String, String>> handleInvalidBlockedDomain(
             InvalidBlockedDomainException exception
@@ -88,7 +97,7 @@ public class PublisherExceptionHandler {
     public ResponseEntity<Map<String, String>> handleOriginMismatch(
             OriginMismatchException exception
     ) {
-        log.warn("publisher origin mismatch. {}", exception.getMessage());
+        log.warn("퍼블리셔 요청 출처 불일치. {}", exception.getMessage());
 
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)

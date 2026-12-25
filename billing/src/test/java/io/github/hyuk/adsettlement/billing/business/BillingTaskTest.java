@@ -43,6 +43,7 @@ import static org.mockito.Mockito.when;
                 "spring.sql.init.mode=always",
                 "spring.flyway.enabled=false",
                 "billing.reservation.expiration-duration=1",
+                "billing.reservation.safety-multiplier=10",
                 "billing.conversion.purchase-max-billing-count=5",
                 "billing.task.fixed-delay=PT1M",
                 "billing.task.retry-after=PT1M",

@@ -30,15 +30,18 @@ public class AdPlacementService {
 
         AdPlacementInfo savedAdPlacementInfo = adPlacementAppender.append(publisherInfo, placementName, size);
 
-        log.info("ad placement registered. placementId={}, publisherId={}, size={}",
+        log.info("광고 지면 등록. placementId={}, publisherId={}, size={}",
                 savedAdPlacementInfo.placementId(), savedAdPlacementInfo.publisherId(), savedAdPlacementInfo.size());
 
         return AdPlacementResponseModel.from(savedAdPlacementInfo);
     }
 
     @Transactional(readOnly = true)
-    public AdPlacementDetailResponseModel getAdPlacement(Long adPlacementId) {
+    public AdPlacementDetailResponseModel getAdPlacement(Long adPlacementId, Long publisherId) {
         AdPlacementInfo adPlacementInfo = adPlacementReader.getAdPlacement(adPlacementId);
+
+        adPlacementValidator.validateOwnedBy(adPlacementInfo, publisherId);
+
         PublisherInfo publisherInfo = publisherReader.getById(adPlacementInfo.publisherId());
 
         return AdPlacementDetailResponseModel.from(adPlacementInfo, publisherInfo);
@@ -48,7 +51,7 @@ public class AdPlacementService {
     public AdPlacementResponseModel updateStatus(Long adPlacementId, String status) {
         AdPlacementInfo updated = adPlacementUpdater.updateStatus(adPlacementId, status);
 
-        log.info("ad placement status changed. placementId={}, status={}",
+        log.info("광고 지면 상태 변경. placementId={}, status={}",
                 updated.placementId(), updated.status());
 
         return AdPlacementResponseModel.from(updated);

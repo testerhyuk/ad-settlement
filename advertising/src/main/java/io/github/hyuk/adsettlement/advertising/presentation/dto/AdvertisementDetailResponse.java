@@ -13,6 +13,7 @@ public record AdvertisementDetailResponse(
         String advertiserName,
         String advertisementName,
         BigDecimal budgetAmount,
+        BigDecimal averageDailyBudget,
         BigDecimal impressionPrice,
         BigDecimal conversionPrice,
         String status,
@@ -21,6 +22,7 @@ public record AdvertisementDetailResponse(
         Instant startedAt,
         Instant expiredAt,
         String landingUrl,
+        SortedSet<String> topics,
         SortedSet<String> categories,
         List<CreativeResponse> creatives
 ) {
@@ -31,6 +33,7 @@ public record AdvertisementDetailResponse(
                 advertisement.advertiserName(),
                 advertisement.advertisementName(),
                 advertisement.budgetAmount(),
+                advertisement.averageDailyBudget(),
                 advertisement.impressionPrice(),
                 advertisement.conversionPrice(),
                 advertisement.status(),
@@ -39,6 +42,7 @@ public record AdvertisementDetailResponse(
                 advertisement.startedAt(),
                 advertisement.expiredAt(),
                 advertisement.landingUrl(),
+                advertisement.topics(),
                 advertisement.categories(),
                 advertisement.creatives().stream()
                         .map(CreativeResponse::from)

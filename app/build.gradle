@@ -17,12 +17,14 @@ dependencies {
     implementation project(':bidding')
     implementation project(':ad-event')
     implementation project(':billing')
+    implementation project(':account')
 
     // REST API 및 내장 웹 서버
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     // 테스트
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // PostgreSQL JDBC Driver

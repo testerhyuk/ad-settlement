@@ -23,7 +23,8 @@ final class CpaReservationMapper {
                 cpaReservation.getAdvertisementType().equals(AdvertisementType.PURCHASE),
                 cpaReservation.getCreatedAt(),
                 cpaReservation.getExpiresAt(),
-                cpaReservation.getUpdatedAt()
+                cpaReservation.getUpdatedAt(),
+                cpaReservation.getConversionPrice()
         );
     }
 

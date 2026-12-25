@@ -10,4 +10,6 @@ public interface AdSelectionQueryPort {
     Long getAdvertisementIdByAdSelectionId(UUID adSelectionId);
 
     Optional<Instant> findExpiresAt(UUID adSelectionId);
+
+    Optional<UUID> findVisitorId(UUID adSelectionId);
 }

@@ -17,5 +17,10 @@ public class AdEventCorsConfig implements WebMvcConfigurer {
                 .allowedOrigins("*")
                 .allowedMethods("POST")
                 .allowedHeaders("Content-Type", "Idempotency-Key");
+
+        registry.addMapping("/api/v1/ad-events/hides")
+                .allowedOrigins("*")
+                .allowedMethods("POST")
+                .allowedHeaders("Content-Type");
     }
 }

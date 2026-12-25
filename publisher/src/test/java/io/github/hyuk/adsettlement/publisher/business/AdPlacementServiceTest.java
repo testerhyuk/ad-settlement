@@ -5,6 +5,7 @@ import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementInfo;
 import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementResponseModel;
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
 import io.github.hyuk.adsettlement.publisher.exception.AdPlacementNotFoundException;
+import io.github.hyuk.adsettlement.publisher.exception.AdPlacementPublisherMismatchException;
 import io.github.hyuk.adsettlement.publisher.exception.DuplicatePublisherIdAndPlacementNameException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidAdPlacementImageSizeException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidAdPlacementStatusException;
@@ -27,6 +28,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -77,6 +79,7 @@ class AdPlacementServiceTest {
                 "https://test.com",
                 "VERIFIED",
                 true,
+                new TreeSet<>(List.of("GENERAL")),
                 new TreeSet<>(),
                 new TreeSet<>(),
                 Instant.parse("2026-11-01T00:00:00Z"),
@@ -179,7 +182,7 @@ class AdPlacementServiceTest {
         when(publisherReader.getById(PUBLISHER_ID)).thenReturn(publisherInfo);
 
         // when
-        AdPlacementDetailResponseModel response = adPlacementService.getAdPlacement(PLACEMENT_ID);
+        AdPlacementDetailResponseModel response = adPlacementService.getAdPlacement(PLACEMENT_ID, PUBLISHER_ID);
 
         // then: 지면에서 온 값
         assertEquals(PLACEMENT_ID, response.placementId());
@@ -208,7 +211,22 @@ class AdPlacementServiceTest {
         // when & then
         assertThrows(
                 AdPlacementNotFoundException.class,
-                () -> adPlacementService.getAdPlacement(999L)
+                () -> adPlacementService.getAdPlacement(999L, PUBLISHER_ID)
+        );
+
+        verify(publisherReader, never()).getById(anyLong());
+    }
+
+    @Test
+    @DisplayName("남의 광고 지면을 조회하면 예외가 나고 퍼블리셔를 조회하지 않는다")
+    void getOtherPublishersAdPlacement() {
+        // given
+        when(adPlacementReader.getAdPlacement(PLACEMENT_ID)).thenReturn(adPlacementInfo);
+
+        // when & then
+        assertThrows(
+                AdPlacementPublisherMismatchException.class,
+                () -> adPlacementService.getAdPlacement(PLACEMENT_ID, 2L)
         );
 
         verify(publisherReader, never()).getById(anyLong());

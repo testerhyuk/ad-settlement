@@ -2,6 +2,7 @@ package io.github.hyuk.adsettlement.billing.business.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 
 @ConfigurationProperties(prefix = "billing")
@@ -16,7 +17,8 @@ public record BillingProperties(
      * - expirationDuration: 예약 생성 후 환불까지의 시간 (단위: 시간)
      */
     public record Reservation(
-            Long expirationDuration
+            Long expirationDuration,
+            BigDecimal safetyMultiplier
     ) {
     }
 

@@ -18,10 +18,12 @@ public class CreativeController {
     @PostMapping("/api/v1/advertisements/{advertisementId}/creatives")
     public ResponseEntity<CreativeResponse> register(
             @PathVariable("advertisementId") Long advertisementId,
+            @RequestAttribute("advertiserId") Long advertiserId,
             @RequestBody @Valid CreativeRequest request
     ) {
         CreativeResponseModel creativeResponseModel = creativeService.register(
                 advertisementId,
+                advertiserId,
                 request.size(),
                 request.imageUrl()
         );

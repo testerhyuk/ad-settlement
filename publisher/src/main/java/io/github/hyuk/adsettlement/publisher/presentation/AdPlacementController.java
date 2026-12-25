@@ -35,8 +35,12 @@ public class AdPlacementController {
     }
 
     @GetMapping("/api/v1/ad-placements/{placementId}")
-    public ResponseEntity<AdPlacementDetailResponse> getAdPlacement(@PathVariable("placementId") Long placementId) {
-        AdPlacementDetailResponseModel adPlacementDetailResponseModel = adPlacementService.getAdPlacement(placementId);
+    public ResponseEntity<AdPlacementDetailResponse> getAdPlacement(
+            @PathVariable("placementId") Long placementId,
+            @RequestAttribute("publisherId") Long publisherId
+    ) {
+        AdPlacementDetailResponseModel adPlacementDetailResponseModel =
+                adPlacementService.getAdPlacement(placementId, publisherId);
 
         AdPlacementDetailResponse response = AdPlacementDetailResponse.from(adPlacementDetailResponseModel);
 

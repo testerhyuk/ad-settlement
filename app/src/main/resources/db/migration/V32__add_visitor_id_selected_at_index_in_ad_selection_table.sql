@@ -1,0 +1,2 @@
+create index idx_ad_selection_visitor_id_selected_at
+on ad_selection(visitor_id, selected_at);

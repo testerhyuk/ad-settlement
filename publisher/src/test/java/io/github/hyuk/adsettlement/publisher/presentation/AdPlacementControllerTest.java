@@ -4,6 +4,7 @@ import io.github.hyuk.adsettlement.publisher.business.AdPlacementService;
 import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementDetailResponseModel;
 import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementResponseModel;
 import io.github.hyuk.adsettlement.publisher.exception.AdPlacementNotFoundException;
+import io.github.hyuk.adsettlement.publisher.exception.AdPlacementPublisherMismatchException;
 import io.github.hyuk.adsettlement.publisher.exception.DuplicatePublisherIdAndPlacementNameException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidAdPlacementImageSizeException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidAdPlacementStatusException;
@@ -178,7 +179,7 @@ class AdPlacementControllerTest {
     @DisplayName("광고 지면 단건 조회 성공: 경로의 지면 ID로 조회하고 200과 지면·퍼블리셔 정보를 반환한다")
     void getAdPlacement() throws Exception {
         // given
-        when(adPlacementService.getAdPlacement(PLACEMENT_ID))
+        when(adPlacementService.getAdPlacement(PLACEMENT_ID, PUBLISHER_ID))
                 .thenReturn(new AdPlacementDetailResponseModel(
                         PUBLISHER_ID,
                         PLACEMENT_ID,
@@ -193,7 +194,8 @@ class AdPlacementControllerTest {
                 ));
 
         // when & then
-        mockMvc.perform(get("/api/v1/ad-placements/{placementId}", PLACEMENT_ID))
+        mockMvc.perform(get("/api/v1/ad-placements/{placementId}", PLACEMENT_ID)
+                        .requestAttr("publisherId", PUBLISHER_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.publisherId").value(PUBLISHER_ID))
                 .andExpect(jsonPath("$.placementId").value(PLACEMENT_ID))
@@ -206,20 +208,35 @@ class AdPlacementControllerTest {
                 .andExpect(jsonPath("$.createdAt").value("2026-11-28T09:00:00Z"))
                 .andExpect(jsonPath("$.updatedAt").value("2026-11-30T12:00:00Z"));
 
-        verify(adPlacementService).getAdPlacement(PLACEMENT_ID);
+        verify(adPlacementService).getAdPlacement(PLACEMENT_ID, PUBLISHER_ID);
     }
 
     @Test
     @DisplayName("존재하지 않는 광고 지면 조회 시 404와 메시지를 반환한다")
     void getAdPlacementNotFound() throws Exception {
         // given
-        when(adPlacementService.getAdPlacement(999L))
+        when(adPlacementService.getAdPlacement(999L, PUBLISHER_ID))
                 .thenThrow(new AdPlacementNotFoundException("존재하지 않는 배너 번호입니다"));
 
         // when & then
-        mockMvc.perform(get("/api/v1/ad-placements/{placementId}", 999L))
+        mockMvc.perform(get("/api/v1/ad-placements/{placementId}", 999L)
+                        .requestAttr("publisherId", PUBLISHER_ID))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("존재하지 않는 배너 번호입니다"));
+    }
+
+    @Test
+    @DisplayName("남의 광고 지면을 조회하면 403을 반환한다")
+    void getOtherPublishersAdPlacement() throws Exception {
+        // given
+        when(adPlacementService.getAdPlacement(PLACEMENT_ID, 2L))
+                .thenThrow(new AdPlacementPublisherMismatchException("해당 퍼블리셔의 지면이 아닙니다."));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/ad-placements/{placementId}", PLACEMENT_ID)
+                        .requestAttr("publisherId", 2L))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("해당 퍼블리셔의 지면이 아닙니다."));
     }
 
     @Test

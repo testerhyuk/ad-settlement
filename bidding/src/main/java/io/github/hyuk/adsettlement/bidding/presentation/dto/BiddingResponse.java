@@ -1,47 +1,23 @@
 package io.github.hyuk.adsettlement.bidding.presentation.dto;
 
-import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementCandidate;
 import io.github.hyuk.adsettlement.bidding.business.model.AdvertisementSelectionResult;
 
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * 광고 지면 하나에 띄울 광고
+ * - 퍼블리셔 페이지에 공개되므로 예산, 단가 같은 내부 정보는 담지 않는다
+ */
 public record BiddingResponse(
+        Long placementId,
         UUID adSelectionId,
-        Long advertisementId,
-        Long advertiserId,
-        String advertisementName,
-        BigDecimal budgetAmount,
-        BigDecimal impressionPrice,
-        BigDecimal conversionPrice,
-        String status,
-        String advertisementType,
-        Instant createdAt,
-        Instant startedAt,
-        Instant expiredAt,
-        String landingUrl
+        String imageUrl
 ) {
-
-    public static BiddingResponse from(
-            AdvertisementSelectionResult result
-    ) {
-        AdvertisementCandidate candidate = result.candidate();
-
+    public static BiddingResponse from(AdvertisementSelectionResult result) {
         return new BiddingResponse(
+                result.placementId(),
                 result.adSelectionId(),
-                candidate.advertisementId(),
-                candidate.advertiserId(),
-                candidate.advertisementName(),
-                candidate.budgetAmount(),
-                candidate.impressionPrice(),
-                candidate.conversionPrice(),
-                candidate.status(),
-                candidate.advertisementType(),
-                candidate.createdAt(),
-                candidate.startedAt(),
-                candidate.expiredAt(),
-                candidate.landingUrl()
+                result.imageUrl()
         );
     }
 }

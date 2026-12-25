@@ -2,7 +2,6 @@ package io.github.hyuk.adsettlement.adapter.bidding;
 
 import io.github.hyuk.adsettlement.bidding.business.AdSelectionQueryService;
 import io.github.hyuk.adsettlement.bidding.business.model.AdSelectionQueryResult;
-import io.github.hyuk.adsettlement.bidding.persistence.AdSelection;
 import io.github.hyuk.adsettlement.billing.business.model.AdSelectionInfo;
 import io.github.hyuk.adsettlement.billing.business.port.AdSelectionQueryPort;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +24,8 @@ public class BillingAdSelectionQueryAdapter implements AdSelectionQueryPort {
                 result.advertisementId(),
                 result.advertisementType(),
                 result.impressionPrice(),
-                result.conversionPrice()
+                result.conversionPrice(),
+                result.expectedConversionsPerThousandImpressions()
         );
     }
 }

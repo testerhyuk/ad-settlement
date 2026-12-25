@@ -43,6 +43,8 @@ public class CpaReservation {
     private Instant refundFailedAt;
     @Column(name = "refund_attempt_count", nullable = false)
     private Integer refundAttemptCount;
+    @Column(name = "conversion_price", nullable = false, precision = 19, scale = 3)
+    private BigDecimal conversionPrice;
 
     public static CpaReservation create(
             Long advertiserId,
@@ -50,7 +52,8 @@ public class CpaReservation {
             AdvertisementType advertisementType,
             UUID impressionId,
             BigDecimal reservationAmount,
-            Instant expiresAt
+            Instant expiresAt,
+            BigDecimal conversionPrice
     ) {
         CpaReservation cpaReservation = new CpaReservation();
 
@@ -64,6 +67,7 @@ public class CpaReservation {
         cpaReservation.createdAt = Instant.now();
         cpaReservation.expiresAt = expiresAt;
         cpaReservation.refundAttemptCount = 0;
+        cpaReservation.conversionPrice = conversionPrice;
 
         return cpaReservation;
     }

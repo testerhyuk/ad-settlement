@@ -36,3 +36,21 @@ create table ad_conversion(
 
 create index idx_ad_conversion_click_id
     on ad_conversion(click_id);
+
+-- 광고, 광고주 FK는 테스트에서 광고 테이블을 만들지 않으므로 뺀다
+create table ad_hide(
+    hide_id UUID primary key,
+    impression_id UUID not null references ad_impression(impression_id),
+    visitor_id UUID not null,
+    advertiser_id bigint not null,
+    advertisement_id bigint not null,
+    reason varchar(20) not null,
+    received_at timestamptz not null,
+
+    constraint uk_ad_hide_impression_id unique (impression_id),
+
+    check ( reason in ('NOT_INTERESTED', 'TOO_FREQUENT', 'INAPPROPRIATE') )
+);
+
+create index idx_ad_hide_visitor_id_received_at
+    on ad_hide (visitor_id, received_at);

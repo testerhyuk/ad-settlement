@@ -2,6 +2,8 @@ package io.github.hyuk.adsettlement.advertising.business.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
+import java.util.SortedSet;
 
 public record AdvertisementCandidate(
         Long advertisementId,
@@ -15,9 +17,15 @@ public record AdvertisementCandidate(
         Instant createdAt,
         Instant startedAt,
         Instant expiredAt,
-        String landingUrl
+        String landingUrl,
+        SortedSet<String> topics,
+        BigDecimal averageDailyBudget,
+        List<CreativeInfo> creatives
 ) {
-    public static AdvertisementCandidate from(AdvertisementInfo advertisementInfo) {
+    public static AdvertisementCandidate from(
+            AdvertisementInfo advertisementInfo,
+            List<CreativeInfo> creatives
+    ) {
         return new AdvertisementCandidate(
                 advertisementInfo.advertisementId(),
                 advertisementInfo.advertiserId(),
@@ -30,7 +38,10 @@ public record AdvertisementCandidate(
                 advertisementInfo.createdAt(),
                 advertisementInfo.startedAt(),
                 advertisementInfo.expiredAt(),
-                advertisementInfo.landingUrl()
+                advertisementInfo.landingUrl(),
+                advertisementInfo.topics(),
+                advertisementInfo.averageDailyBudget(),
+                creatives
         );
     }
 }

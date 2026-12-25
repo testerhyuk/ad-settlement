@@ -93,10 +93,10 @@ public class CpaReservationRefundService {
         cpaReservationUpdater.recordRefundFailure(reservationId, exhausted);
 
         if (exhausted) {
-            log.error("cpa reservation refund failed. reservationId={}, attemptCount={}, error={}",
+            log.error("CPA 예약 환불 실패. reservationId={}, attemptCount={}, error={}",
                     reservationId, attemptCount, errorMessage);
         } else {
-            log.warn("cpa reservation refund failed. reservationId={}, attemptCount={}, error={}",
+            log.warn("CPA 예약 환불 실패. reservationId={}, attemptCount={}, error={}",
                     reservationId, attemptCount, errorMessage);
         }
     }

@@ -3,11 +3,13 @@ package io.github.hyuk.adsettlement.publisher.implement;
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidBlockedCategoryException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidPublisherStatusException;
+import io.github.hyuk.adsettlement.publisher.exception.InvalidPublisherTopicException;
 import io.github.hyuk.adsettlement.publisher.exception.PublisherIdNotFoundException;
 import io.github.hyuk.adsettlement.publisher.persistence.Publisher;
 import io.github.hyuk.adsettlement.publisher.persistence.PublisherRepository;
 import io.github.hyuk.adsettlement.publisher.persistence.enums.BlockedCategory;
 import io.github.hyuk.adsettlement.publisher.persistence.enums.PublisherStatus;
+import io.github.hyuk.adsettlement.publisher.persistence.enums.PublisherTopic;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +36,27 @@ public class PublisherUpdater {
 
 
         publisher.updateStatus(publisherStatus);
+
+        publisherRepository.flush();
+
+        return PublisherMapper.toInfo(publisher);
+    }
+
+    public PublisherInfo updateTopics(Long publisherId, SortedSet<String> topics) {
+        SortedSet<PublisherTopic> publisherTopics;
+
+        try {
+            publisherTopics = topics.stream()
+                    .map(PublisherTopic::valueOf)
+                    .collect(Collectors.toCollection(TreeSet::new));
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidPublisherTopicException("잘못된 주제입니다.");
+        }
+
+        Publisher publisher = publisherRepository.findById(publisherId)
+                .orElseThrow(() -> new PublisherIdNotFoundException("존재하지 않는 퍼블리셔입니다."));
+
+        publisher.updateTopics(publisherTopics);
 
         publisherRepository.flush();
 

@@ -2,10 +2,7 @@ package io.github.hyuk.adsettlement.publisher.business;
 
 import io.github.hyuk.adsettlement.publisher.business.model.AdPlacementInfo;
 import io.github.hyuk.adsettlement.publisher.business.model.PublisherInfo;
-import io.github.hyuk.adsettlement.publisher.business.model.PublisherPlacementResponse;
-import io.github.hyuk.adsettlement.publisher.exception.AdPlacementNotFoundException;
-import io.github.hyuk.adsettlement.publisher.exception.AdPlacementPublisherMismatchException;
-import io.github.hyuk.adsettlement.publisher.exception.InactiveAdPlacementException;
+import io.github.hyuk.adsettlement.publisher.business.model.PublisherPlacementsResponse;
 import io.github.hyuk.adsettlement.publisher.exception.OriginMismatchException;
 import io.github.hyuk.adsettlement.publisher.exception.PublisherIdNotFoundException;
 import io.github.hyuk.adsettlement.publisher.exception.PublisherNotVerifiedException;
@@ -32,7 +29,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,7 +38,7 @@ import static org.mockito.Mockito.when;
 class PublisherPlacementQueryServiceTest {
     private static final Long PUBLISHER_ID = 1L;
     private static final Long OTHER_PUBLISHER_ID = 2L;
-    private static final Long PLACEMENT_ID = 10L;
+    private static final List<Long> PLACEMENT_IDS = List.of(10L, 11L);
     private static final String SITE_URL = "https://test.com/home";
     private static final String ORIGIN = "https://test.com";
 
@@ -69,25 +66,6 @@ class PublisherPlacementQueryServiceTest {
     }
 
     @Test
-    @DisplayName("검증을 모두 통과하면 지면 정보와 퍼블리셔의 차단 목록을 함께 돌려준다")
-    void validateActivePlacementSuccess() {
-        // given
-        when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
-        when(adPlacementReader.getAdPlacement(PLACEMENT_ID)).thenReturn(placement(PUBLISHER_ID, true));
-
-        // when
-        PublisherPlacementResponse response =
-                publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN);
-
-        // then
-        assertEquals(PLACEMENT_ID, response.placementId());
-        assertEquals("BANNER", response.format());
-        assertEquals("MEDIUM_RECTANGLE", response.size());
-        assertEquals(List.of("ADULT", "GAMBLING"), List.copyOf(response.blockedCategories()));
-        assertEquals(List.of("competitor.com", "rival.co.kr"), List.copyOf(response.blockedDomains()));
-    }
-
-    @Test
     @DisplayName("퍼블리셔가 없으면 예외가 나고 지면을 조회하지 않는다")
     void publisherNotFound() {
         // given
@@ -97,10 +75,10 @@ class PublisherPlacementQueryServiceTest {
         // when & then
         assertThrows(
                 PublisherIdNotFoundException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN)
+                () -> publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, PLACEMENT_IDS, ORIGIN)
         );
 
-        verify(adPlacementReader, never()).getAdPlacement(anyLong());
+        verify(adPlacementReader, never()).getAdPlacements(anyList());
     }
 
     @ParameterizedTest(name = "상태 {0}")
@@ -113,10 +91,10 @@ class PublisherPlacementQueryServiceTest {
         // when & then
         assertThrows(
                 PublisherNotVerifiedException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN)
+                () -> publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, PLACEMENT_IDS, ORIGIN)
         );
 
-        verify(adPlacementReader, never()).getAdPlacement(anyLong());
+        verify(adPlacementReader, never()).getAdPlacements(anyList());
     }
 
     @ParameterizedTest(name = "Origin \"{0}\"")
@@ -130,11 +108,12 @@ class PublisherPlacementQueryServiceTest {
     void originHostMatches(String origin) {
         // given
         when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
-        when(adPlacementReader.getAdPlacement(PLACEMENT_ID)).thenReturn(placement(PUBLISHER_ID, true));
+        when(adPlacementReader.getAdPlacements(PLACEMENT_IDS))
+                .thenReturn(List.of(placement(10L, PUBLISHER_ID, true)));
 
         // when & then
         assertDoesNotThrow(() ->
-                publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, origin)
+                publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, PLACEMENT_IDS, origin)
         );
     }
 
@@ -153,10 +132,10 @@ class PublisherPlacementQueryServiceTest {
         // when & then
         assertThrows(
                 OriginMismatchException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, origin)
+                () -> publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, PLACEMENT_IDS, origin)
         );
 
-        verify(adPlacementReader, never()).getAdPlacement(anyLong());
+        verify(adPlacementReader, never()).getAdPlacements(anyList());
     }
 
     @ParameterizedTest(name = "Origin [{0}]")
@@ -169,7 +148,7 @@ class PublisherPlacementQueryServiceTest {
         // when & then
         assertThrows(
                 OriginMismatchException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, origin)
+                () -> publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, PLACEMENT_IDS, origin)
         );
     }
 
@@ -182,65 +161,82 @@ class PublisherPlacementQueryServiceTest {
         // when & then
         assertThrows(
                 PublisherNotVerifiedException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, "https://copy.com")
+                () -> publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, PLACEMENT_IDS, "https://copy.com")
         );
     }
 
     @Test
-    @DisplayName("지면이 없으면 예외가 난다")
-    void adPlacementNotFound() {
+    @DisplayName("여러 지면이 모두 유효하면 요청 순서대로 돌려주고, 주제와 차단 목록은 한 번만 담는다")
+    void validateActivePlacementsSuccess() {
         // given
-        when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
-        when(adPlacementReader.getAdPlacement(PLACEMENT_ID))
-                .thenThrow(new AdPlacementNotFoundException("존재하지 않는 광고 지면입니다."));
+        List<Long> placementIds = List.of(12L, 10L, 11L);
 
-        // when & then
-        assertThrows(
-                AdPlacementNotFoundException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN)
+        when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
+        when(adPlacementReader.getAdPlacements(placementIds)).thenReturn(List.of(
+                placement(12L, PUBLISHER_ID, true),
+                placement(10L, PUBLISHER_ID, true),
+                placement(11L, PUBLISHER_ID, true)
+        ));
+
+        // when
+        PublisherPlacementsResponse response =
+                publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, placementIds, ORIGIN);
+
+        // then
+        assertEquals(
+                List.of(
+                        new PublisherPlacementsResponse.Placement(12L, "BANNER", "MEDIUM_RECTANGLE"),
+                        new PublisherPlacementsResponse.Placement(10L, "BANNER", "MEDIUM_RECTANGLE"),
+                        new PublisherPlacementsResponse.Placement(11L, "BANNER", "MEDIUM_RECTANGLE")
+                ),
+                response.placements()
+        );
+        assertEquals(sorted("GAME", "SPORTS"), response.topics());
+        assertEquals(sorted("ADULT", "GAMBLING"), response.blockedCategories());
+        assertEquals(sorted("competitor.com", "rival.co.kr"), response.blockedDomains());
+    }
+
+    @Test
+    @DisplayName("없는 지면, 다른 퍼블리셔의 지면, 비활성 지면만 빠지고 나머지는 돌려준다")
+    void validateActivePlacementsExcludesUnusable() {
+        // given: 99번은 없는 지면이라 Reader 결과에 없다
+        List<Long> placementIds = List.of(10L, 99L, 11L, 12L, 13L);
+
+        when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
+        when(adPlacementReader.getAdPlacements(placementIds)).thenReturn(List.of(
+                placement(10L, PUBLISHER_ID, true),
+                placement(11L, OTHER_PUBLISHER_ID, true),
+                placement(12L, PUBLISHER_ID, false),
+                placement(13L, PUBLISHER_ID, true)
+        ));
+
+        // when
+        PublisherPlacementsResponse response =
+                publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, placementIds, ORIGIN);
+
+        // then
+        assertEquals(
+                List.of(10L, 13L),
+                response.placements().stream().map(PublisherPlacementsResponse.Placement::placementId).toList()
         );
     }
 
     @Test
-    @DisplayName("다른 퍼블리셔의 지면이면 예외가 난다")
-    void adPlacementPublisherMismatch() {
+    @DisplayName("유효한 지면이 하나도 없으면 예외 없이 빈 목록을 돌려준다")
+    void validateActivePlacementsAllUnusable() {
         // given
+        List<Long> placementIds = List.of(10L, 99L);
+
         when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
-        when(adPlacementReader.getAdPlacement(PLACEMENT_ID)).thenReturn(placement(OTHER_PUBLISHER_ID, true));
+        when(adPlacementReader.getAdPlacements(placementIds))
+                .thenReturn(List.of(placement(10L, PUBLISHER_ID, false)));
 
-        // when & then
-        assertThrows(
-                AdPlacementPublisherMismatchException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN)
-        );
-    }
+        // when
+        PublisherPlacementsResponse response =
+                publisherPlacementQueryService.validateActivePlacements(PUBLISHER_ID, placementIds, ORIGIN);
 
-    @Test
-    @DisplayName("퍼블리셔 소유라도 비활성 지면이면 예외가 난다")
-    void inactiveAdPlacement() {
-        // given
-        when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
-        when(adPlacementReader.getAdPlacement(PLACEMENT_ID)).thenReturn(placement(PUBLISHER_ID, false));
-
-        // when & then
-        assertThrows(
-                InactiveAdPlacementException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN)
-        );
-    }
-
-    @Test
-    @DisplayName("다른 퍼블리셔의 비활성 지면이면 소유 관계 예외가 먼저 난다")
-    void mismatchCheckedBeforeInactive() {
-        // given
-        when(publisherReader.getById(PUBLISHER_ID)).thenReturn(verifiedPublisher);
-        when(adPlacementReader.getAdPlacement(PLACEMENT_ID)).thenReturn(placement(OTHER_PUBLISHER_ID, false));
-
-        // when & then
-        assertThrows(
-                AdPlacementPublisherMismatchException.class,
-                () -> publisherPlacementQueryService.validateActivePlacement(PUBLISHER_ID, PLACEMENT_ID, ORIGIN)
-        );
+        // then
+        assertTrue(response.placements().isEmpty());
     }
 
     private PublisherInfo publisher(String status, boolean verified) {
@@ -250,6 +246,7 @@ class PublisherPlacementQueryServiceTest {
                 SITE_URL,
                 status,
                 verified,
+                sorted("SPORTS", "GAME"),
                 sorted("GAMBLING", "ADULT"),
                 sorted("rival.co.kr", "competitor.com"),
                 Instant.parse("2026-11-01T00:00:00Z"),
@@ -257,9 +254,9 @@ class PublisherPlacementQueryServiceTest {
         );
     }
 
-    private AdPlacementInfo placement(Long ownerPublisherId, boolean active) {
+    private AdPlacementInfo placement(Long placementId, Long ownerPublisherId, boolean active) {
         return new AdPlacementInfo(
-                PLACEMENT_ID,
+                placementId,
                 ownerPublisherId,
                 "상단 배너",
                 active ? "ACTIVE" : "INACTIVE",

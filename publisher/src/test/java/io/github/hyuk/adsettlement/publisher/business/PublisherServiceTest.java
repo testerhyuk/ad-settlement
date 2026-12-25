@@ -10,6 +10,7 @@ import io.github.hyuk.adsettlement.publisher.exception.DuplicateSiteUrlException
 import io.github.hyuk.adsettlement.publisher.exception.InvalidBlockedCategoryException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidBlockedDomainException;
 import io.github.hyuk.adsettlement.publisher.exception.InvalidPublisherStatusException;
+import io.github.hyuk.adsettlement.publisher.exception.InvalidPublisherTopicException;
 import io.github.hyuk.adsettlement.publisher.exception.PublisherIdNotFoundException;
 import io.github.hyuk.adsettlement.publisher.implement.AdPlacementReader;
 import io.github.hyuk.adsettlement.publisher.implement.DomainNormalizer;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +49,7 @@ class PublisherServiceTest {
     private static final Long PUBLISHER_ID = 1L;
     private static final String PUBLISHER_NAME = "테스트 뉴스";
     private static final String SITE_URL = "https://test.com";
+    private static final SortedSet<String> TOPICS = sorted("GAME", "SPORTS");
 
     @Mock
     private PublisherReader publisherReader;
@@ -89,17 +93,18 @@ class PublisherServiceTest {
         SortedSet<String> inputDomains = sorted("https://www.Rival.com/shop?x=1", "rival.com");
         SortedSet<String> normalizedDomains = sorted("rival.com");
 
-        when(publisherAppender.append(PUBLISHER_NAME, SITE_URL, categories, normalizedDomains))
+        when(publisherAppender.append(PUBLISHER_NAME, SITE_URL, TOPICS, categories, normalizedDomains))
                 .thenReturn(publisherInfo);
 
         // when
-        PublisherResponseModel response = publisherService.register(PUBLISHER_NAME, SITE_URL, categories, inputDomains);
+        PublisherResponseModel response = publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, categories, inputDomains);
 
         // then: 저장 결과가 그대로 응답에 담긴다
         assertEquals(PUBLISHER_ID, response.publisherId());
         assertEquals(PUBLISHER_NAME, response.publisherName());
         assertEquals(SITE_URL, response.siteUrl());
         assertEquals("PENDING", response.status());
+        assertEquals(TOPICS, response.topics());
         assertEquals(sorted("GAMBLING"), response.blockedCategories());
         assertEquals(sorted("rival.com"), response.blockedDomains());
         assertEquals(createdAt, response.createdAt());
@@ -107,7 +112,7 @@ class PublisherServiceTest {
         // then: 중복 확인 → 저장 순서로, 정규화된 도메인을 넘긴다
         InOrder inOrder = inOrder(publisherReader, publisherAppender);
         inOrder.verify(publisherReader).validateNotExists(SITE_URL);
-        inOrder.verify(publisherAppender).append(PUBLISHER_NAME, SITE_URL, categories, normalizedDomains);
+        inOrder.verify(publisherAppender).append(PUBLISHER_NAME, SITE_URL, TOPICS, categories, normalizedDomains);
     }
 
     @Test
@@ -116,12 +121,12 @@ class PublisherServiceTest {
         // given
         PublisherInfo saved = publisher("PENDING", false, new TreeSet<>(), new TreeSet<>());
 
-        when(publisherAppender.append(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), new TreeSet<>()))
+        when(publisherAppender.append(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), new TreeSet<>()))
                 .thenReturn(saved);
 
         // when
         PublisherResponseModel response =
-                publisherService.register(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), new TreeSet<>());
+                publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), new TreeSet<>());
 
         // then
         assertTrue(response.blockedCategories().isEmpty());
@@ -134,7 +139,7 @@ class PublisherServiceTest {
         // when & then
         assertThrows(
                 InvalidBlockedCategoryException.class,
-                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, sorted("GAMBLING", "CASINO"), new TreeSet<>())
+                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, sorted("GAMBLING", "CASINO"), new TreeSet<>())
         );
 
         verifyNoInteractions(publisherReader, publisherAppender);
@@ -147,7 +152,7 @@ class PublisherServiceTest {
         // when & then
         assertThrows(
                 InvalidBlockedDomainException.class,
-                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), sorted(domain))
+                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), sorted(domain))
         );
 
         verifyNoInteractions(publisherReader, publisherAppender);
@@ -159,7 +164,7 @@ class PublisherServiceTest {
         // when & then
         assertThrows(
                 BlockedDomainsExceededException.class,
-                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), domains(501))
+                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), domains(501))
         );
 
         verifyNoInteractions(publisherReader, publisherAppender);
@@ -172,13 +177,13 @@ class PublisherServiceTest {
         SortedSet<String> input = domains(500);
         input.add("www.site0.com");
 
-        when(publisherAppender.append(eq(PUBLISHER_NAME), eq(SITE_URL), any(), any())).thenReturn(publisherInfo);
+        when(publisherAppender.append(eq(PUBLISHER_NAME), eq(SITE_URL), any(), any(), any())).thenReturn(publisherInfo);
 
         // when
-        publisherService.register(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), input);
+        publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), input);
 
         // then
-        verify(publisherAppender).append(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), domains(500));
+        verify(publisherAppender).append(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), domains(500));
     }
 
     @Test
@@ -191,10 +196,10 @@ class PublisherServiceTest {
         // when & then
         assertThrows(
                 DuplicateSiteUrlException.class,
-                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, new TreeSet<>(), new TreeSet<>())
+                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, TOPICS, new TreeSet<>(), new TreeSet<>())
         );
 
-        verify(publisherAppender, never()).append(anyString(), anyString(), any(), any());
+        verify(publisherAppender, never()).append(anyString(), anyString(), any(), any(), any());
     }
 
     @Test
@@ -211,6 +216,7 @@ class PublisherServiceTest {
         assertEquals(PUBLISHER_NAME, response.publisherName());
         assertEquals(SITE_URL, response.siteUrl());
         assertEquals("PENDING", response.status());
+        assertEquals(TOPICS, response.topics());
         assertEquals(sorted("GAMBLING"), response.blockedCategories());
         assertEquals(sorted("rival.com"), response.blockedDomains());
         assertEquals(createdAt, response.createdAt());
@@ -256,6 +262,7 @@ class PublisherServiceTest {
         assertEquals(PUBLISHER_NAME, response.publisherName());
         assertEquals(SITE_URL, response.siteUrl());
         assertEquals("PENDING", response.status());
+        assertEquals(TOPICS, response.topics());
         assertEquals(sorted("GAMBLING"), response.blockedCategories());
         assertEquals(sorted("rival.com"), response.blockedDomains());
         assertEquals(createdAt, response.createdAt());
@@ -417,6 +424,84 @@ class PublisherServiceTest {
         verifyNoInteractions(publisherUpdater);
     }
 
+    static Stream<SortedSet<String>> invalidTopics() {
+        return Stream.of(
+                new TreeSet<>(),
+                sorted("SPORTS", "GAME", "TECH"),
+                sorted("CASINO"),
+                sorted("SPORTS", "sports")
+        );
+    }
+
+    @Test
+    @DisplayName("주제를 1개만 골라도 등록된다")
+    void registerSingleTopic() {
+        // given
+        when(publisherAppender.append(PUBLISHER_NAME, SITE_URL, sorted("GENERAL"), new TreeSet<>(), new TreeSet<>()))
+                .thenReturn(publisherInfo);
+
+        // when
+        publisherService.register(PUBLISHER_NAME, SITE_URL, sorted("GENERAL"), new TreeSet<>(), new TreeSet<>());
+
+        // then
+        verify(publisherAppender)
+                .append(PUBLISHER_NAME, SITE_URL, sorted("GENERAL"), new TreeSet<>(), new TreeSet<>());
+    }
+
+    @ParameterizedTest(name = "주제 {0}")
+    @MethodSource("invalidTopics")
+    @DisplayName("주제가 0개, 3개이거나 없는 값이면 예외가 나고 URL 중복 확인과 저장을 하지 않는다")
+    void registerInvalidTopics(SortedSet<String> topics) {
+        // when & then
+        assertThrows(
+                InvalidPublisherTopicException.class,
+                () -> publisherService.register(PUBLISHER_NAME, SITE_URL, topics, new TreeSet<>(), new TreeSet<>())
+        );
+
+        verifyNoInteractions(publisherReader, publisherAppender);
+    }
+
+    @Test
+    @DisplayName("주제 변경 성공: 받은 주제를 Updater에 넘기고 변경 결과를 반환한다")
+    void updateTopics() {
+        // given
+        when(publisherUpdater.updateTopics(PUBLISHER_ID, TOPICS)).thenReturn(publisherInfo);
+
+        // when
+        PublisherResponseModel response = publisherService.updateTopics(PUBLISHER_ID, TOPICS);
+
+        // then
+        assertEquals(TOPICS, response.topics());
+        verify(publisherUpdater).updateTopics(PUBLISHER_ID, TOPICS);
+    }
+
+    @ParameterizedTest(name = "주제 {0}")
+    @MethodSource("invalidTopics")
+    @DisplayName("주제 변경 시 주제가 0개, 3개이거나 없는 값이면 예외가 나고 Updater를 부르지 않는다")
+    void updateTopicsInvalid(SortedSet<String> topics) {
+        // when & then
+        assertThrows(
+                InvalidPublisherTopicException.class,
+                () -> publisherService.updateTopics(PUBLISHER_ID, topics)
+        );
+
+        verifyNoInteractions(publisherUpdater);
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 퍼블리셔의 주제를 변경하면 예외가 그대로 전달된다")
+    void updateTopicsNotFound() {
+        // given
+        when(publisherUpdater.updateTopics(999L, TOPICS))
+                .thenThrow(new PublisherIdNotFoundException("존재하지 않는 퍼블리셔입니다."));
+
+        // when & then
+        assertThrows(
+                PublisherIdNotFoundException.class,
+                () -> publisherService.updateTopics(999L, TOPICS)
+        );
+    }
+
     private PublisherInfo publisher(
             String status,
             boolean verified,
@@ -429,6 +514,7 @@ class PublisherServiceTest {
                 SITE_URL,
                 status,
                 verified,
+                TOPICS,
                 blockedCategories,
                 blockedDomains,
                 createdAt,

@@ -4,13 +4,16 @@ import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
 import io.github.hyuk.adsettlement.advertising.business.model.CreativeInfo;
 import io.github.hyuk.adsettlement.advertising.business.model.CreativeResponseModel;
 import io.github.hyuk.adsettlement.advertising.exception.AdvertisementNotFoundException;
+import io.github.hyuk.adsettlement.advertising.exception.AdvertisementOwnerMismatchException;
 import io.github.hyuk.adsettlement.advertising.implement.AdvertisementReader;
+import io.github.hyuk.adsettlement.advertising.implement.AdvertisementValidator;
 import io.github.hyuk.adsettlement.advertising.implement.CreativeAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -30,6 +33,10 @@ class CreativeServiceTest {
     @Mock
     private CreativeAppender creativeAppender;
 
+    // 검증 규칙은 실제 객체로 확인한다
+    @Spy
+    private AdvertisementValidator advertisementValidator;
+
     @InjectMocks
     private CreativeService creativeService;
 
@@ -44,7 +51,7 @@ class CreativeServiceTest {
                 .thenReturn(new CreativeInfo(100L, 10L, "BANNER", "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png", CREATED_AT));
 
         // when
-        CreativeResponseModel response = creativeService.register(10L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png");
+        CreativeResponseModel response = creativeService.register(10L, 1L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png");
 
         // then
         assertEquals(100L, response.creativeId());
@@ -65,7 +72,22 @@ class CreativeServiceTest {
         // when & then
         assertThrows(
                 AdvertisementNotFoundException.class,
-                () -> creativeService.register(999L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png")
+                () -> creativeService.register(999L, 1L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png")
+        );
+
+        verifyNoInteractions(creativeAppender);
+    }
+
+    @Test
+    @DisplayName("남의 광고에 소재를 등록하면 예외가 발생하고 저장하지 않는다")
+    void registerToOtherAdvertisersAdvertisement() {
+        // given
+        when(advertisementReader.getAdvertisement(10L)).thenReturn(createAdvertisementInfo());
+
+        // when & then
+        assertThrows(
+                AdvertisementOwnerMismatchException.class,
+                () -> creativeService.register(10L, 2L, "MEDIUM_RECTANGLE", "https://cdn.example.com/a.png")
         );
 
         verifyNoInteractions(creativeAppender);
@@ -74,10 +96,10 @@ class CreativeServiceTest {
     private AdvertisementInfo createAdvertisementInfo() {
         return new AdvertisementInfo(
                 10L, 1L, "V",
-                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
+                BigDecimal.valueOf(1_000_000), BigDecimal.valueOf(50_000), BigDecimal.valueOf(100), BigDecimal.valueOf(10_000),
                 "ACTIVE", "PURCHASE",
                 CREATED_AT, CREATED_AT, CREATED_AT.plusSeconds(86_400),
-                "https://shop.example.com/product", new TreeSet<>()
+                "https://shop.example.com/product", new TreeSet<>(), new TreeSet<>()
         );
     }
 }

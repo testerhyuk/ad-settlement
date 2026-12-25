@@ -6,6 +6,7 @@ public record AdvertiserInfo(
         Long advertiserId,
         String advertiserName,
         String businessRegistrationNumber,
+        String status,
         Instant createdAt
 ) {
 }

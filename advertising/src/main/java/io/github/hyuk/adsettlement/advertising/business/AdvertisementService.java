@@ -28,12 +28,15 @@ public class AdvertisementService {
     private final AdvertiserReader advertiserReader;
     private final CreativeReader creativeReader;
     private final AdvertisementUpdater advertisementUpdater;
+    private final AdvertisementValidator advertisementValidator;
+    private final AdvertiserValidator advertiserValidator;
 
     @Transactional
     public AdvertisementResponseModel register(
             Long advertiserId,
             String advertisementName,
             BigDecimal budgetAmount,
+            BigDecimal averageDailyBudget,
             BigDecimal impressionPrice,
             BigDecimal conversionPrice,
             String status,
@@ -41,10 +44,17 @@ public class AdvertisementService {
             Instant startedAt,
             Instant expiredAt,
             String landingUrl,
+            SortedSet<String> topics,
             SortedSet<String> categories
     ) {
+        advertisementValidator.validateRegistrableStatus(status);
+        advertisementValidator.validateTopics(topics);
+        advertisementValidator.validateAverageDailyBudget(averageDailyBudget, conversionPrice);
+
         // 광고주 존재 확인 (없으면 AdvertiserNotFoundException)
-        advertiserReader.getById(advertiserId);
+        AdvertiserInfo advertiserInfo = advertiserReader.getById(advertiserId);
+
+        advertiserValidator.validateNotBlocked(advertiserInfo);
 
         advertisementReader.validateNotExists(advertiserId, advertisementName);
 
@@ -52,6 +62,7 @@ public class AdvertisementService {
                 advertiserId,
                 advertisementName,
                 budgetAmount,
+                averageDailyBudget,
                 impressionPrice,
                 conversionPrice,
                 status,
@@ -59,28 +70,60 @@ public class AdvertisementService {
                 startedAt,
                 expiredAt,
                 landingUrl,
+                topics,
                 categories
         );
 
-        log.info("advertisement registered. advertisementId={}, advertiserId={}, advertisementType={}, status={}, "
-                        + "budgetAmount={}, impressionPrice={}, conversionPrice={}, categories={}",
+        log.info("광고 등록. advertisementId={}, advertiserId={}, advertisementType={}, status={}, "
+                        + "budgetAmount={}, averageDailyBudget={}, impressionPrice={}, conversionPrice={}, topics={}, categories={}",
                 advertisementInfo.advertisementId(), advertisementInfo.advertiserId(),
                 advertisementInfo.advertisementType(), advertisementInfo.status(),
-                advertisementInfo.budgetAmount(), advertisementInfo.impressionPrice(),
-                advertisementInfo.conversionPrice(), advertisementInfo.categories());
+                advertisementInfo.budgetAmount(), advertisementInfo.averageDailyBudget(),
+                advertisementInfo.impressionPrice(), advertisementInfo.conversionPrice(),
+                advertisementInfo.topics(), advertisementInfo.categories());
 
         return AdvertisementResponseModel.from(advertisementInfo);
     }
 
     @Transactional(readOnly = true)
-    public AdvertisementDetailResponseModel getAdvertisement(Long advertisementId) {
+    public AdvertisementDetailResponseModel getAdvertisement(Long advertisementId, Long advertiserId) {
         AdvertisementInfo advertisementInfo = advertisementReader.getAdvertisement(advertisementId);
+
+        advertisementValidator.validateOwnedBy(advertisementInfo, advertiserId);
 
         AdvertiserInfo advertiserInfo = advertiserReader.getById(advertisementInfo.advertiserId());
 
         List<CreativeInfo> creativeInfoList = creativeReader.getCreativeList(advertisementInfo.advertisementId());
 
         return AdvertisementDetailResponseModel.from(advertisementInfo, advertiserInfo, creativeInfoList);
+    }
+
+    // 약관 위반 광고 중지 (관리자)
+    @Transactional
+    public void banAdvertisement(Long advertisementId) {
+        advertisementUpdater.ban(advertisementId);
+
+        log.info("광고 중지. advertisementId={}", advertisementId);
+    }
+
+    // 광고 중지 해제 (관리자). 바로 노출되지 않게 PAUSED로 돌린다
+    @Transactional
+    public void unbanAdvertisement(Long advertisementId) {
+        advertisementUpdater.unban(advertisementId);
+
+        log.info("광고 중지 해제. advertisementId={}", advertisementId);
+    }
+
+    // 일시 중지된 광고 재개
+    @Transactional
+    public void resumeAdvertisement(Long advertisementId, Long advertiserId) {
+        AdvertisementInfo advertisementInfo = advertisementReader.getAdvertisement(advertisementId);
+
+        advertisementValidator.validateOwnedBy(advertisementInfo, advertiserId);
+
+        advertisementUpdater.resume(advertisementId);
+
+        log.info("광고 재개. advertisementId={}", advertisementId);
     }
 
     @Transactional

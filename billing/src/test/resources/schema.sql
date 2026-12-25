@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS cpa_reservation (
     advertisement_type VARCHAR(10) NOT NULL CHECK (advertisement_type IN ('PURCHASE', 'SIGN_UP', 'LEAD')),
     impression_id UUID NOT NULL UNIQUE REFERENCES ad_impression(impression_id),
     reservation_amount NUMERIC(19, 3) NOT NULL,
+    conversion_price NUMERIC(19, 3) NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('RESERVED', 'CONFIRMED', 'REFUNDED')),
     created_at TIMESTAMPTZ NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,

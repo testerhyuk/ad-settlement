@@ -38,8 +38,18 @@ public class AdvertisementReader {
                 .toList();
     }
 
-    public List<AdvertisementInfo> findCandidates(Instant now, int purchaseMaxBillingCount) {
-        return advertisementRepository.findCandidates(now, purchaseMaxBillingCount)
+    public List<AdvertisementInfo> findCandidates(
+            Instant now,
+            List<String> blockedCategories,
+            List<String> formats,
+            List<String> sizes
+    ) {
+        return advertisementRepository.findCandidates(
+                    now,
+                    blockedCategories.toArray(String[]::new),
+                    formats,
+                    sizes
+                )
                 .stream()
                 .map(AdvertisementMapper::toInfo)
                 .toList();

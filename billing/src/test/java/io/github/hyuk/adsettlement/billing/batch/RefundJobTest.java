@@ -30,16 +30,17 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 @SpringBatchTest
 @SpringBootTest(
@@ -50,6 +51,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
                 "spring.flyway.enabled=false",
                 "spring.batch.job.enabled=false",
                 "billing.reservation.expiration-duration=1",
+                "billing.reservation.safety-multiplier=10",
                 "billing.conversion.purchase-max-billing-count=5",
                 "billing.refund.chunk-size=2",
                 "billing.refund.max-attempts=3",
@@ -285,6 +287,7 @@ class RefundJobTest extends BillingIntegrationTestSupport {
             runJob(REQUEST_TIME.plusSeconds(600L * i));
         }
         assertRefundFailure(failingId, MAX_REFUND_ATTEMPTS, true);
+        when(advertisementQueryPort.deduct(eq(FAILING_ADVERTISEMENT_ID), any())).thenReturn(1);
         clearInvocations(advertisementQueryPort);
 
         UUID impressionId = jdbcTemplate.queryForObject(
@@ -297,13 +300,16 @@ class RefundJobTest extends BillingIntegrationTestSupport {
         billingService.deductCpa(impressionId, createConversion(impressionId));
 
         // then
-        // 상태는 RESERVED 그대로라 지금처럼 선차감분으로 확정된다 (예산 차감 없음)
+        // 상태는 RESERVED 그대로라 선차감한 금액을 뺀 나머지만 차감하고 확정된다
         assertStatus(List.of(failingId), ReservationStatus.CONFIRMED);
         assertEquals(
                 1L,
                 billingRepository.countByImpressionIdAndBillingType(impressionId, BillingType.CPA)
         );
-        verify(advertisementQueryPort, never()).deduct(any(), any());
+        verify(advertisementQueryPort).deduct(
+                eq(FAILING_ADVERTISEMENT_ID),
+                argThat(amount -> amount.compareTo(CONVERSION_PRICE.subtract(AMOUNT)) == 0)
+        );
     }
 
     // ===== 헬퍼 =====

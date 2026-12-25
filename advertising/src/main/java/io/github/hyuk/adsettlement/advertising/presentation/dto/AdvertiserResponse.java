@@ -8,6 +8,7 @@ public record AdvertiserResponse(
         Long advertiserId,
         String advertiserName,
         String businessRegistrationNumber,
+        String status,
         Instant createdAt
 ) {
     public static AdvertiserResponse from(AdvertiserResponseModel advertiser) {
@@ -15,6 +16,7 @@ public record AdvertiserResponse(
                 advertiser.advertiserId(),
                 advertiser.advertiserName(),
                 advertiser.businessRegistrationNumber(),
+                advertiser.status(),
                 advertiser.createdAt()
         );
     }

@@ -3,11 +3,13 @@ package io.github.hyuk.adsettlement.advertising.implement;
 import io.github.hyuk.adsettlement.advertising.business.model.AdvertisementInfo;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementCategoryException;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementStatusException;
+import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementTopicException;
 import io.github.hyuk.adsettlement.advertising.exception.InvalidAdvertisementTypeException;
 import io.github.hyuk.adsettlement.advertising.persistence.Advertisement;
 import io.github.hyuk.adsettlement.advertising.persistence.AdvertisementRepository;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementCategory;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementStatus;
+import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementTopic;
 import io.github.hyuk.adsettlement.advertising.persistence.enums.AdvertisementType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -27,6 +29,7 @@ public class AdvertisementAppender {
             Long advertiserId,
             String advertisementName,
             BigDecimal budgetAmount,
+            BigDecimal averageDailyBudget,
             BigDecimal impressionPrice,
             BigDecimal conversionPrice,
             String status,
@@ -34,12 +37,14 @@ public class AdvertisementAppender {
             Instant startedAt,
             Instant expiredAt,
             String landingUrl,
+            SortedSet<String> topics,
             SortedSet<String> categories
     ) {
         Advertisement advertisement = Advertisement.create(
                 advertiserId,
                 advertisementName,
                 budgetAmount,
+                averageDailyBudget,
                 impressionPrice,
                 conversionPrice,
                 toStatus(status),
@@ -47,6 +52,7 @@ public class AdvertisementAppender {
                 startedAt,
                 expiredAt,
                 landingUrl,
+                toTopics(topics),
                 toCategories(categories)
         );
 
@@ -68,6 +74,16 @@ public class AdvertisementAppender {
             return AdvertisementType.valueOf(advertisementType);
         } catch (IllegalArgumentException exception) {
             throw new InvalidAdvertisementTypeException("잘못된 광고 타입입니다.");
+        }
+    }
+
+    private SortedSet<AdvertisementTopic> toTopics(SortedSet<String> topics) {
+        try {
+            return topics.stream()
+                    .map(AdvertisementTopic::valueOf)
+                    .collect(Collectors.toCollection(TreeSet::new));
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidAdvertisementTopicException("잘못된 광고 주제입니다.");
         }
     }
 

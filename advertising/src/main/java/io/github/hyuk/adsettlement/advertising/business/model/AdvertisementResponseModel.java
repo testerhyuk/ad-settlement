@@ -9,6 +9,7 @@ public record AdvertisementResponseModel(
         Long advertiserId,
         String advertisementName,
         BigDecimal budgetAmount,
+        BigDecimal averageDailyBudget,
         BigDecimal impressionPrice,
         BigDecimal conversionPrice,
         String status,
@@ -17,6 +18,7 @@ public record AdvertisementResponseModel(
         Instant startedAt,
         Instant expiredAt,
         String landingUrl,
+        SortedSet<String> topics,
         SortedSet<String> categories
 ) {
     public static AdvertisementResponseModel from(AdvertisementInfo advertisementInfo) {
@@ -25,6 +27,7 @@ public record AdvertisementResponseModel(
                 advertisementInfo.advertiserId(),
                 advertisementInfo.advertisementName(),
                 advertisementInfo.budgetAmount(),
+                advertisementInfo.averageDailyBudget(),
                 advertisementInfo.impressionPrice(),
                 advertisementInfo.conversionPrice(),
                 advertisementInfo.status(),
@@ -33,6 +36,7 @@ public record AdvertisementResponseModel(
                 advertisementInfo.startedAt(),
                 advertisementInfo.expiredAt(),
                 advertisementInfo.landingUrl(),
+                advertisementInfo.topics(),
                 advertisementInfo.categories()
         );
     }

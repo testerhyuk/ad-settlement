@@ -88,10 +88,32 @@ public class AdEventExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAdvertiserMismatch(
             AdvertiserMismatchException exception
     ) {
-        log.warn("conversion advertiser mismatch. {}", exception.getMessage());
+        log.warn("전환 광고주 불일치. {}", exception.getMessage());
 
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(HideReasonMismatchException.class)
+    public ResponseEntity<Map<String, String>> handleHideReasonMismatch(
+            HideReasonMismatchException exception
+    ) {
+        log.warn("광고 숨김 이유 불일치. {}", exception.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(VisitorIdNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleVisitorIdNotFound(
+            VisitorIdNotFoundException exception
+    ) {
+        log.warn("잘못된 방문자 ID입니다. {}", exception.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .body(Map.of("message", exception.getMessage()));
     }
 }

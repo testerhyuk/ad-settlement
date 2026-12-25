@@ -15,20 +15,6 @@ import org.springframework.web.bind.annotation.*;
 public class PublisherController {
     private final PublisherService publisherService;
 
-    @PostMapping("/api/v1/publishers")
-    public ResponseEntity<PublisherResponse> register(@RequestBody @Valid PublisherRequest request) {
-        PublisherResponseModel publisherResponseModel = publisherService.register(
-                request.publisherName(),
-                request.siteUrl(),
-                request.blockedCategories(),
-                request.blockedDomains()
-        );
-
-        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
     @GetMapping("/api/v1/publishers/{publisherId}")
     public ResponseEntity<PublisherResponse> getPublisher(@PathVariable("publisherId") Long publisherId) {
         PublisherResponseModel publisherResponseModel = publisherService.getPublisher(publisherId);
@@ -55,6 +41,18 @@ public class PublisherController {
             @RequestBody @Valid PublisherStatusRequest request
     ) {
         PublisherResponseModel publisherResponseModel = publisherService.updateStatus(publisherId, request.status());
+
+        PublisherResponse response = PublisherResponse.from(publisherResponseModel);
+
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PutMapping("/api/v1/admin/publishers/{publisherId}/topics")
+    public ResponseEntity<PublisherResponse> updateTopics(
+            @PathVariable("publisherId") Long publisherId,
+            @RequestBody @Valid PublisherTopicRequest request
+    ) {
+        PublisherResponseModel publisherResponseModel = publisherService.updateTopics(publisherId, request.topics());
 
         PublisherResponse response = PublisherResponse.from(publisherResponseModel);
 

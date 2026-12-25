@@ -1,6 +1,7 @@
 package io.github.hyuk.adsettlement.billing.support;
 
 import io.github.hyuk.adsettlement.billing.business.BillingExecutor;
+import io.github.hyuk.adsettlement.billing.business.BillingQueryService;
 import io.github.hyuk.adsettlement.billing.business.BillingService;
 import io.github.hyuk.adsettlement.billing.business.BillingTaskService;
 import io.github.hyuk.adsettlement.billing.business.port.AdImpressionQueryPort;
@@ -33,6 +34,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableConfigurationProperties(BillingProperties.class)
 @Import({
         BillingService.class,
+        BillingQueryService.class,
         BillingAppender.class,
         BillingReader.class,
         CpaReservationAppender.class,

@@ -22,7 +22,8 @@ public class CpaReservationAppender {
             String advertisementType,
             UUID impressionId,
             BigDecimal reservationAmount,
-            Instant expiresAt
+            Instant expiresAt,
+            BigDecimal conversionPrice
     ) {
         AdvertisementType convertedAdvertisementType;
 
@@ -43,7 +44,8 @@ public class CpaReservationAppender {
                 convertedAdvertisementType,
                 impressionId,
                 reservationAmount,
-                expiresAt
+                expiresAt,
+                conversionPrice
         );
 
         cpaReservationRepository.save(reservation);
